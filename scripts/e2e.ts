@@ -101,7 +101,8 @@ try {
   const runs = await game(page, (g) => ({ screen: g.screen, runs: g.meta.stats.runs }));
   check(runs.screen === "smith" && runs.runs === 1, `smithy: ${runs.runs} climb banked`);
 
-  // 6. click the stamped part onto the pistol
+  // 6. open the slot's picker (keys 1-8 follow SLOTS), then click the stamped part onto the pistol
+  await page.keyboard.press(`Digit${["barrel", "action", "magazine", "round", "muzzle", "sight", "grip", "charm"].indexOf(taken.slot) + 1}`);
   await page.click(`.chip[data-action=fit][data-id="${taken.id}"]`);
   await page.waitForTimeout(300);
   await shot(page, "smithy-fitted");

@@ -97,7 +97,12 @@ try {
     }
   });
   await page.waitForTimeout(150);
-  await page.click(".chip[data-action=fit]");
+  // open each slot's picker (keys 1-8) until one has a stamped part to fit
+  for (let i = 1; i <= 8; i++) {
+    await page.keyboard.press(`Digit${i}`);
+    if (await page.$(".chip[data-action=fit]:not([disabled])")) break;
+  }
+  await page.click(".chip[data-action=fit]:not([disabled])");
   await shot("5-smithy");
   const fitted = await page.textContent(".fitcount");
   console.log("smithy:", fitted?.replace(/\s+/g, " ").trim(), JSON.stringify(await page.evaluate(() => (window as any).__game.game.meta.fitted)));
