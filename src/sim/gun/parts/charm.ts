@@ -1,7 +1,8 @@
 // Charm: which rule is broken?
-import { BF, BulletLook, type Part } from "../../../core/types";
+import { BF, BulletLook, PickupKind, type Part } from "../../../core/types";
 import { config } from "../../../config";
 import { bigMem, gunX } from "../extra";
+import { spawnFree } from "../bullets";
 import { fireEcho } from "../gun";
 
 const cg = config.gun;
@@ -78,6 +79,25 @@ export const CHARMS: readonly Part[] = [
       onReloadStart(c) { if (c.mem[1] === 2) c.mem[1] = 0; },
       onReloadEnd(c) { if (c.mem[1] === 1) c.mem[1] = 2; },
       onFire(c, shot) { if (c.mem[1] === 2) shot.dmgMult *= cg.grudgeMult; },
+    },
+  },
+  {
+    id: "lodestone", name: "Lodestone", slot: "charm", rarity: "tooled", tags: ["multi"],
+    does: "Brass flies to you from anywhere. Every 25 brass fires a ring of twelve bullets of your own rounds.",
+    cost: "Rerolls cost double.",
+    late(_g, gun) { const x = gunX(gun); x.magnetAll = true; x.rerollMult = cg.lodestoneReroll; },
+    hooks: {
+      // mem[0]: brass picked up since the last ring
+      onPickup(c, kind, value) {
+        if (kind !== PickupKind.Brass) return;
+        const m = c.mem, s = c.s, p = s.player, st = c.gun.stats, n = Math.max(1, cg.lodestoneRing | 0);
+        m[0] = m[0]! + value;
+        while (m[0]! >= cg.lodestoneEvery) {
+          m[0] = m[0]! - cg.lodestoneEvery;
+          const life = st.range / Math.max(1, st.bulletSpeed), a0 = s.time * 1.7;
+          for (let k = 0; k < n; k++) spawnFree(s, p.x, p.y, a0 + (k / n) * Math.PI * 2, st.bulletSpeed, st.damage, BF.Child, 1, life);
+        }
+      },
     },
   },
 ];

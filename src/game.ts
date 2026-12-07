@@ -2,7 +2,7 @@
 import { emit } from "./core/events";
 import { Ev, RARITIES, SLOTS, type Game, type MetaSave, type PartId, type RunPhase, type SaveStore, type SimState, type Slot } from "./core/types";
 import { config } from "./config";
-import { rollOffers } from "./meta/offers";
+import { rerollCost, rollOffers } from "./meta/offers";
 import { loadMeta, saveMeta } from "./meta/save";
 import { canFit, fit as smithFit, stamp } from "./meta/smith";
 import { damageEnemy } from "./sim/enemies/api";
@@ -142,7 +142,7 @@ export function createGame(opts: GameOptions): Game {
     reroll() {
       const run = s.run;
       if (run.phase !== "bench") return false;
-      const cost = config.meta.rerollCost + config.meta.rerollGrowth * run.rerolls;
+      const cost = rerollCost(run, s.gun);
       if (run.brass < cost) return false;
       run.brass -= cost;
       run.rerolls++;

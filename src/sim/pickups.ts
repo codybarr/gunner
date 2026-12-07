@@ -4,6 +4,7 @@ import { alloc } from "../core/pools";
 import { Ev, PickupKind, type SimState } from "../core/types";
 import { config } from "../config";
 import { moveCircle } from "./floor/tiles";
+import { gunX } from "./gun/extra";
 import { runOnPickup } from "./gun/hooks";
 
 const pos = { x: 0, y: 0 };
@@ -19,7 +20,7 @@ export function spawnPickup(s: SimState, kind: number, x: number, y: number, val
 
 /** Drift, magnet inside pickupRadius, collect on touch, fade after pickupLife. */
 export function updatePickups(s: SimState, dt: number): void {
-  const p = s.pickups, pl = s.player, cp = config.player, R = cp.pickupRadius;
+  const p = s.pickups, pl = s.player, cp = config.player, all = gunX(s.gun).magnetAll, R = all ? 1e9 : cp.pickupRadius;
   const friction = Math.exp(-4 * dt);
   for (let i = 0; i < p.n; i++) {
     if (p.dead[i]) continue;
@@ -35,7 +36,8 @@ export function updatePickups(s: SimState, dt: number): void {
       runOnPickup(s, kind, value);
       continue;
     }
-    if (pl.hp > 0 && d < R && d > 0) { p.vx[i] = (dx / d) * cp.magnetSpeed; p.vy[i] = (dy / d) * cp.magnetSpeed; }
+    const sp = all && p.kind[i] === PickupKind.Brass ? Math.max(cp.magnetSpeed, config.gun.lodestoneMagnet) : cp.magnetSpeed;
+    if (pl.hp > 0 && d < R && d > 0 && (d < cp.pickupRadius || p.kind[i] === PickupKind.Brass)) { p.vx[i] = (dx / d) * sp; p.vy[i] = (dy / d) * sp; }
     else { p.vx[i]! *= friction; p.vy[i]! *= friction; }
     if (Math.abs(p.vx[i]!) + Math.abs(p.vy[i]!) < 0.02) continue;
     pos.x = p.x[i]!; pos.y = p.y[i]!;

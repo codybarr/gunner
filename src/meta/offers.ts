@@ -2,9 +2,16 @@
 // Allocation-free apart from the Offer objects it creates the first time and then reuses.
 import { RARITIES, SLOTS, type Gun, type MetaSave, type Offer, type Part, type Rng, type RunState } from "../core/types";
 import { config } from "../config";
+import { gunX } from "../sim/gun/extra";
 import { PARTS } from "../sim/gun/parts";
 
 const OFFERS = 3;
+
+/** Brass the next reroll costs: grows with each reroll this run; parts may multiply it (Lodestone). */
+export function rerollCost(run: RunState, gun: Gun): number {
+  const m = config.meta;
+  return Math.round((m.rerollCost + m.rerollGrowth * run.rerolls) * gunX(gun).rerollMult);
+}
 const NS = SLOTS.length;
 const NR = RARITIES.length;
 const SIGNED = RARITIES.indexOf("signed");

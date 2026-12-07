@@ -60,4 +60,5 @@ export const gun = {
   anchorMove: 0.85, gloveFrom: 0.45, gloveTo: 0.65, gloveJam: 1.5,
   grudgeTime: 1.5, grudgeSlow: 0.5, grudgeMult: 2,
   powderTime: 3,
+  lodestoneEvery: 25, lodestoneRing: 12, lodestoneMagnet: 18, lodestoneReroll: 2,
 };

@@ -2,6 +2,7 @@
 // Buttons carry data-action (and data-i / data-slot / data-id); index.ts handles every click in one place.
 import { SLOTS, type Game, type Offer, type Part, type Slot } from "../core/types";
 import { config } from "../config";
+import { rerollCost as runRerollCost } from "../meta/offers";
 import { canFit, fitLimit, fittedCount } from "../meta/smith";
 import { HALLMARKS, PART_BY_ID, PARTS } from "../sim/gun/parts";
 import { MAKER_MARK, PROOF_MARK, slotIcon } from "./icons";
@@ -11,7 +12,7 @@ export const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ESC[c] ??
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function rerollCost(game: Game): number {
-  return config.meta.rerollCost + config.meta.rerollGrowth * game.s.run.rerolls;
+  return runRerollCost(game.s.run, game.s.gun);
 }
 
 /** A key for what the open screen shows: rebuilt only when it changes. "" = no screen. */

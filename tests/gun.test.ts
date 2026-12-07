@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { clearEdges } from "../src/core/input";
 import { clearPool } from "../src/core/pools";
 import {
-  BF, Element, EnemyKind, Ev, Pose, SLOTS, Tile, ZoneKind, type Part, type Room, type SimState,
+  BF, Element, EnemyKind, Ev, PickupKind, Pose, SLOTS, Tile, ZoneKind, type Part, type Room, type SimState,
 } from "../src/core/types";
 import { config } from "../src/config";
 import { fillBotInput } from "../src/dev/bot";
@@ -18,7 +18,8 @@ import { gunX } from "../src/sim/gun/extra";
 import { runOnRoomClear } from "../src/sim/gun/hooks";
 import { buildGun, installPart, newGun, partMem, updateGun } from "../src/sim/gun/gun";
 import { HALLMARKS, PART_BY_ID, PARTS, SPIKE_PARTS } from "../src/sim/gun/parts";
-import { updatePickups } from "../src/sim/pickups";
+import { spawnPickup, updatePickups } from "../src/sim/pickups";
+import { rerollCost } from "../src/meta/offers";
 import { damagePlayer, updatePlayer } from "../src/sim/player";
 import { endTick } from "../src/sim/step";
 import { updateStatus } from "../src/sim/status";
@@ -796,6 +797,26 @@ describe("charm", () => {
     expect(s.bullets.dmg[firstBullet(s)]).toBeCloseTo(base.damage * 2, 3);
     ticks(s, 120);
     expect(s.enemies.slow[e]).toBe(1);
+  });
+
+  test("Lodestone: brass flies from anywhere; every 25 brass fires a ring of twelve; rerolls cost double", () => {
+    const s = arena(); equip(s, "lodestone");
+    const far = spawnPickup(s, PickupKind.Brass, 40, 25, 10);
+    s.pickups.vx[far] = 0; s.pickups.vy[far] = 0;
+    tick(s);
+    expect(Math.hypot(s.pickups.vx[0]!, s.pickups.vy[0]!)).toBeGreaterThan(5);
+    ticks(s, 200);
+    expect(s.run.brass).toBe(10);
+    expect(s.bullets.n).toBe(0);
+    for (let k = 0; k < 2; k++) spawnPickup(s, PickupKind.Brass, s.player.x, s.player.y, 10);
+    clearPool(s.bullets);
+    tick(s);
+    expect(s.bullets.n).toBe(cg.lodestoneRing);
+    const run = s.run;
+    run.rerolls = 0;
+    expect(rerollCost(run, s.gun)).toBe(config.meta.rerollCost * cg.lodestoneReroll);
+    equip(s);
+    expect(rerollCost(run, s.gun)).toBe(config.meta.rerollCost);
   });
 });
 
