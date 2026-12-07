@@ -636,6 +636,13 @@ Take the mechanic, never the names, characters, guns, art or UI (see `AGENTS.md`
   after the crown is still open; decide after playing.
 * **Vermilion stays** as the one danger colour beside the brass accent.
 
+* **Art direction: the mood of style mock B** ("neon soot, shonen action", `/mock/b`,
+  `src/mock/b/NOTES.md`): anime cel, violet-black world, neon magenta/cyan/acid, brass for
+  yours, vermilion only for tells, impact frames and sound-effect lettering, no blur or
+  gradients. Decided 2026-12-06.
+* **Floors are a single path, never a maze.** One chain of rooms from start to stair, no side
+  branches or dead ends; you always know which way is forward. Decided 2026-12-06.
+
 ## Open questions (the user's call)
 
 1. **Run end:** an endless climb or harder repeats after the crown?
