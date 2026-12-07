@@ -1,6 +1,10 @@
 // A simple player: aim at the nearest enemy, fire, back away; walk to the stair when the room is clear.
 import type { InputState, SimState } from "../core/types";
 import { nearestEnemy } from "../sim/enemies/api";
+import { nextGoal } from "../sim/floor/nav";
+import type { Vec2 } from "../core/types";
+
+const goal: Vec2 = { x: 0, y: 0 };
 
 /** Fill `input` for this tick. */
 export function fillBotInput(s: SimState, input: InputState): void {
@@ -19,7 +23,8 @@ export function fillBotInput(s: SimState, input: InputState): void {
     if (d < 1.2) input.dash = true;
   } else {
     input.fire = false;
-    const tx = f.stairOpen ? f.stairX : f.w / 2, ty = f.stairOpen ? f.stairY : f.h / 2;
+    nextGoal(s, goal);
+    const tx = goal.x, ty = goal.y;
     const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
     input.aimX = tx; input.aimY = ty;
     if (d > 0.2) { input.moveX = dx / d; input.moveY = dy / d; }

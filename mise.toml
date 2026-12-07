@@ -1,0 +1,23 @@
+[tools]
+bun = "latest"
+pitchfork = "2.36.0"
+
+[env]
+# unique to this game, so it never collides with Echoes (3000) or agent test servers (3001-3005)
+PORT = "4317"
+
+[tasks.dev]
+description = "Run the dev server in the foreground (bun --hot, http://localhost:4317, also on the LAN)"
+run = "bun --hot server.ts"
+
+[tasks.start]
+description = "Start the dev server in the background via pitchfork (http://localhost:4317, also on the LAN)"
+run = "pitchfork start brass"
+
+[tasks.stop]
+description = "Stop the background dev server"
+run = "pitchfork stop brass"
+
+[tasks.status]
+description = "Show whether the dev server is running and every URL it serves (localhost and LAN)"
+run = "bun scripts/status.ts"

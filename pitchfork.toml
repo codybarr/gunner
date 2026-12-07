@@ -1,0 +1,6 @@
+[daemons.brass]
+run = "bun --hot server.ts"
+retry = 0
+ready_http = "http://localhost:4317/"
+port = 4317
+expected_port = [4317]
