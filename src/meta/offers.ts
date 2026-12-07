@@ -7,7 +7,7 @@ import { PARTS } from "../sim/gun/parts";
 
 const OFFERS = 3;
 
-/** Brass the next reroll costs: grows with each reroll this run; parts may multiply it (Lodestone). */
+/** Brass the next reroll costs: grows with each reroll this run; parts may multiply it (GunExtra.rerollMult). */
 export function rerollCost(run: RunState, gun: Gun): number {
   const m = config.meta;
   return Math.round((m.rerollCost + m.rerollGrowth * run.rerolls) * gunX(gun).rerollMult);

@@ -2,13 +2,13 @@
 // Layers back to front: floor mesh, splats, ground (shadows, zones, props), bodies (depth from feet y),
 // bullets, particles. About six draw calls. Reads SimState; never writes it.
 import * as THREE from "three";
-import { BF, BulletLook, Pose, Team, Tile, ZoneKind, type Renderer, type SimState, type Vec2 } from "../core/types";
+import { BF, BulletLook, Element, Pose, Team, Tile, ZoneKind, type Renderer, type SimState, type Vec2 } from "../core/types";
 import { config } from "../config";
 import { createBatch, put, type Batch } from "./batch";
 import { COL, refreshColors } from "./colors";
 import { createFloorMesh } from "./floorMesh";
 import { createFx } from "./fx";
-import { DRAWN_BULLET_R, DRAWN_R, drawSheet, S, SHEET_SIZE, SPR, sheetChanged } from "./sheet";
+import { DRAWN_LOOK_R, DRAWN_R, drawSheet, S, SHEET_SIZE, SPR, sheetChanged } from "./sheet";
 
 /** True while this returns the Canvas2D stub (main.ts then shows no separate debug overlay). */
 export const RENDERER_IS_STUB = false;
@@ -21,9 +21,18 @@ const Z_BODY_TOP = 6.2, Z_BODY_STEP = 0.01;
 const WALK = [
   [S.drudge0, S.drudge1], [S.skitter0, S.skitter1], [S.ramhorn0, S.ramhorn1], [S.cinder0, S.cinder1],
 ] as const;
-const BULLET_SPR = [S.bRound, S.bPellet, S.bSlug, S.bBell, S.bShard, S.bClot, S.bMag];
-/** looks that point along their flight; the others spin */
-const BULLET_ALIGNED = [false, false, true, false, true, false, true];
+const BULLET_SPR = [
+  S.bRound, S.bPellet, S.bSlug, S.bBell, S.bShard, S.bClot, S.bMag,
+  S.bSaw, S.bMissile, S.bFlame, S.bRing, S.bShell, S.bBomblet, S.bMine, S.bBee, S.bDrone, S.bGhost,
+];
+/** looks that point along their flight; the others spin (at their own rate, below) */
+const BULLET_ALIGNED = [false, false, true, false, true, false, true, false, true, true, false, false, false, false, true, false, false];
+/** spin rate per look, rad/s (0 = still) */
+const BULLET_SPIN = [9, 9, 0, 9, 0, 9, 0, 26, 0, 0, 22, 5, 12, 0, 0, 0, 0];
+/** looks drawn in their own colours (tint white) */
+const OWN_COLOURS = [false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, true, false];
+const WHITE3 = new Float32Array([1, 1, 1]);
+const Z_TOP_RETICLE = 9.06;
 
 export interface RenderInfo { particles: number; splats: number; instances: number; sheetRedraws: number; floorBuilds: number }
 
@@ -54,7 +63,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
   const bodies = createBatch(512 * 2 + 256 + 16, tex, 3);
   const bullets = createBatch(1024, tex, 4);
   const particles = createBatch(Math.max(16, config.render.maxParticles | 0), tex, 5);
-  const batches: Batch[] = [splats, ground, bodies, bullets, particles];
+  const top = createBatch(4096, tex, 6);
+  const batches: Batch[] = [splats, ground, bodies, bullets, particles, top];
   scene.add(floorMesh.mesh);
   for (const b of batches) scene.add(b.mesh);
   const fx = createFx();
@@ -67,6 +77,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
   let sheetCheckT = 0, sheetRedraws = 0, floorBuilds = 0;
   let lastCalls = 0;
   let shakeT = 0;
+  let frameNo = 0;
 
   // enemies rise from a puff: when did each uid first appear (render memory, keyed by uid)
   const SEEN = 2048;
@@ -107,7 +118,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
       if (z.dead[i]) continue;
       const kind = z.kind[i]!, zx = z.x[i]!, zy = z.y[i]!, r = z.r[i]!, t = z.t[i]!, delay = z.delay[i]!;
       const hurtsYou = (z.team[i]! & Team.HurtsPlayer) !== 0;
-      const c = hurtsYou ? COL.vermilion : COL.brass;
+      const c = hurtsYou ? COL.vermilion : kind === ZoneKind.Fire ? COL.flame : COL.brass;
       const k = r / 1.85;
       if (kind === ZoneKind.LineTell) {
         const dx = z.x2[i]! - zx, dy = z.y2[i]! - zy, len = Math.sqrt(dx * dx + dy * dy);
@@ -122,6 +133,19 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
       } else if (kind === ZoneKind.Fire) {
         const f = ((s.time * 6 + i) | 0) & 1 ? S.fire1 : S.fire0;
         spriteC(ground, f, zx, zy, Z_GROUND, 0, r, r, c);
+      } else if (kind === ZoneKind.Vortex) {
+        // a singularity: a spinning spiral that swells in and collapses at the end
+        const life = t / Math.max(0.01, delay + z.dur[i]!), swell = life < 0.15 ? life / 0.15 : life > 0.85 ? (1 - life) / 0.15 : 1;
+        const k2 = r * (0.65 + 0.35 * swell);
+        spriteC(ground, S.vortex, zx, zy, Z_GROUND, s.time * 7, k2, k2 * 0.8, COL.grav);
+        spriteC(top, S.vortex, zx, zy - 0.05, 9.01, -s.time * 11, k2 * 0.45, k2 * 0.36, COL.grav);
+        fx.suck(zx, zy, r);
+      } else if (kind === ZoneKind.Strike) {
+        // a called strike: the brass ring, a disc filling it, and a target mark spinning in
+        const fill = delay > 0 ? Math.min(1, t / delay) : 1;
+        spriteC(ground, S.tellDisc, zx, zy, Z_GROUND, 0, k * fill * 0.94, k * fill * 0.94, c);
+        spriteC(ground, S.tellRing, zx, zy, Z_GROUND, 0, k, k, c);
+        spriteC(top, S.reticle, zx, zy, Z_TOP_RETICLE, s.time * 4, r * (1.6 - fill * 0.7), r * (1.6 - fill * 0.7), COL.brassLight);
       } else if (kind === ZoneKind.Blast && t >= delay) {
         spriteC(ground, S.blastStar, zx, zy, Z_GROUND, s.time * 3, r * 1.05, r * 1.05, c);
       } else {
@@ -135,6 +159,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
 
   function drawBodies(s: SimState, a: number): void {
     const en = s.enemies, time = s.time, walkFps = config.render.walkFps, riseTime = config.floor.riseTime;
+    let fxBudget = 14;
     for (let i = 0; i < en.n; i++) {
       if (en.dead[i]) continue;
       const kind = en.kind[i]!, r = en.r[i]!, uid = en.uid[i]!;
@@ -151,8 +176,12 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
       let tr = 1, tg = 1, tb = 1;
       if (!flash) {
         if (pose === Pose.Frozen) { tr = COL.ice[0]!; tg = COL.ice[1]!; tb = COL.ice[2]!; flash = -0.65; }
+        else if (en.shock[i]! > 0 && ((time * 18 + uid) | 0) % 4 === 0) { tr = COL.volt[0]!; tg = COL.volt[1]!; tb = COL.volt[2]!; flash = -0.55; }
         else if (en.burn[i]! > 0) { tr = COL.ember[0]!; tg = COL.ember[1]!; tb = COL.ember[2]!; flash = -0.35; }
       }
+      if (en.burn[i]! > 0 && fxBudget > 0 && ((frameNo + uid) & 7) === 0) { fx.flameAt(ex, ey - r * 0.8); fxBudget--; }
+      if (en.shock[i]! > 0 && fxBudget > 0 && ((frameNo + uid * 3) & 15) === 0) { fx.crackle(ex, ey - r); fxBudget--; }
+      if (en.mark[i]! > 0) spriteC(top, S.reticle, ex, ey - r * 0.9, Z_TOP_RETICLE, time * 1.5 + uid, r * 2.2, r * 2.2, COL.brassLight);
       // shadow
       spriteC(ground, S.shadow, ex, feet, Z_GROUND, 0, r * 2.3, r * 2.3, COL.shadow);
       let id: number;
@@ -196,7 +225,16 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
     sprite(bodies, pid, px, feet, z, 0, psc * pface, psc, 1, 1, 1, pflash);
     const gx = px + Math.cos(p.aim) * 0.22, gy = py - 0.12 + Math.sin(p.aim) * 0.16;
     const gz = Math.sin(p.aim) < -0.2 ? z - 0.0005 : z + 0.0005;   // behind the body when aiming up
-    sprite(bodies, S.pistol, gx, gy, gz, -p.aim, 1, pface, 1, 1, 1, 0);
+    const gun = s.gun, heat = gun.stats.mag > 0 ? gun.heat : 0;
+    if (heat > 0) sprite(bodies, S.pistol, gx, gy, gz, -p.aim, 1, pface, COL.flame[0]!, COL.flame[1]!, COL.flame[2]!, -Math.min(0.85, heat));
+    else sprite(bodies, S.pistol, gx, gy, gz, -p.aim, 1, pface, 1, 1, 1, 0);
+    const mx = px + Math.cos(p.aim) * 0.75, my = py - 0.12 + Math.sin(p.aim) * 0.6;
+    if (heat > 0.4 && (frameNo & 3) === 0) fx.steam(gx, gy - 0.1);
+    if (gun.charge > 0) {
+      const k = gun.charge, full = k >= 0.999;
+      spriteC(top, S.orb, mx, my, Z_TOP_RETICLE, time * 6, 0.35 + k * 0.9 + (full ? Math.sin(time * 40) * 0.12 : 0), 0.35 + k * 0.9, full ? COL.voltCore : COL.volt);
+      if ((frameNo & 1) === 0) fx.charge(mx, my, k);
+    }
 
     // the bench by an open stair
     const f = s.floor;
@@ -212,18 +250,75 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
     }
   }
 
+  function bulletColour(look: number, element: number, enemy: boolean): Float32Array {
+    if (enemy) return COL.vermilion;
+    if (OWN_COLOURS[look]) return WHITE3;
+    if (look === BulletLook.Flame) return COL.flame;
+    if (look === BulletLook.Ghost) return COL.frost;
+    if (look === BulletLook.Mine) return element === Element.Shock ? COL.volt : COL.brass;
+    if (element === Element.Burn) return COL.flame;
+    if (element === Element.Chill) return COL.frost;
+    if (element === Element.Shock) return COL.volt;
+    if (look === BulletLook.Saw || look === BulletLook.Ring) return COL.steel;
+    return COL.brass;
+  }
+
   function drawBullets(s: SimState, a: number): void {
-    const b = s.bullets, time = s.time;
+    const b = s.bullets, time = s.time, p = s.player;
+    let trails = 40;
     for (let i = 0; i < b.n; i++) {
       if (b.dead[i]) continue;
       const look = b.look[i]! < BULLET_SPR.length ? b.look[i]! : 0;
-      const bvx = b.vx[i]!, bvy = b.vy[i]!;
-      const bx = b.x[i]! + bvx * a, by = b.y[i]! + bvy * a;
-      const enemy = (b.flags[i]! & BF.Enemy) !== 0 || look === BulletLook.Clot;
-      const c = enemy ? COL.vermilion : COL.brass;
-      const sc = b.r[i]! / DRAWN_BULLET_R;
-      const rot = BULLET_ALIGNED[look] ? -Math.atan2(bvy, bvx) : time * 9 + i;
-      spriteC(bullets, BULLET_SPR[look]!, bx, by, Z_BULLETS, rot, sc, sc, c);
+      const bvx = b.vx[i]!, bvy = b.vy[i]!, fl = b.flags[i]!;
+      let bx = b.x[i]! + bvx * a, by = b.y[i]! + bvy * a;
+      const enemy = (fl & BF.Enemy) !== 0 || look === BulletLook.Clot;
+      const c = bulletColour(look, b.element[i]!, enemy);
+      let sc = b.r[i]! / (DRAWN_LOOK_R[look] ?? 0.14);
+      let rot = BULLET_ALIGNED[look] ? -Math.atan2(bvy, bvx) : time * BULLET_SPIN[look]! + i;
+      let sy = sc;
+      if (fl & BF.Lob) {
+        // a lob arcs: a shadow on the ground where it is, the shell up in the air
+        const age = b.age[i]!, life = Math.max(0, b.life[i]!), u = age / Math.max(1e-3, age + life);
+        const hgt = Math.sin(Math.PI * u) * (look === BulletLook.Shell ? 2.4 : 1.3);
+        spriteC(ground, S.shadow, bx, by + 0.1, Z_GROUND, 0, 0.5, 0.5, COL.shadow);
+        by -= hgt;
+        if (look === BulletLook.Shell) sc *= 1.6 + hgt * 0.25;
+        sy = sc;
+      }
+      switch (look) {
+        case BulletLook.Flame: {
+          const g = Math.min(1.6, 0.55 + b.age[i]! * 4.5);
+          sc *= g; sy = sc * (((time * 30 + i) | 0) & 1 ? 0.85 : 1);
+          break;
+        }
+        case BulletLook.Missile:
+          if (trails > 0 && ((frameNo + i) & 1) === 0) {
+            const v = Math.sqrt(bvx * bvx + bvy * bvy) || 1;
+            fx.trail(bx - (bvx / v) * 0.3, by - (bvy / v) * 0.3, true);
+            trails--;
+          }
+          break;
+        case BulletLook.Bee:
+          sy = sc * (((time * 40 + i) | 0) & 1 ? 0.7 : 1);
+          break;
+        case BulletLook.Drone:
+          by -= 0.55 + Math.sin(time * 5 + i) * 0.08;
+          sc = 1; sy = 1; rot = 0;
+          spriteC(ground, S.shadow, bx, b.y[i]! + 0.15, Z_GROUND, 0, 0.45, 0.45, COL.shadow);
+          break;
+        case BulletLook.Ghost: {
+          const face = Math.cos(p.aim) < 0 ? -1 : 1;
+          by -= 0.35;
+          rot = -p.aim; sc = 1; sy = face;
+          break;
+        }
+        case BulletLook.Mine: {
+          const blink = ((time * 4 + i) | 0) & 1;
+          spriteC(bullets, BULLET_SPR[look]!, bx, by, Z_BULLETS, 0, sc, sc, c, blink ? 0.4 : 0);
+          continue;
+        }
+      }
+      spriteC(bullets, BULLET_SPR[look]!, bx, by, Z_BULLETS, rot, sc, sy, c);
     }
   }
 
@@ -279,6 +374,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
       builtVersion = f.version; builtFloor = f; builtStair = f.stairOpen; builtTiles = f.tiles;
       floorBuilds++;
     }
+    frameNo = (frameNo + 1) | 0;
     fx.update(s, dtReal);
     updateCamera(s, a, dtReal);
     for (let i = 0; i < batches.length; i++) batches[i]!.reset();
@@ -286,6 +382,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
     drawBodies(s, a);
     drawBullets(s, a);
     fx.draw(particles, splats);
+    fx.drawTop(top);
     for (let i = 0; i < batches.length; i++) batches[i]!.commit();
     gl.setClearColor(clear.setRGB(COL.void[0]!, COL.void[1]!, COL.void[2]!), 1);
     gl.render(scene, camera);
@@ -305,7 +402,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer & { info(): 
     calls: () => lastCalls,
     info: () => ({
       particles: fx.count(), splats: fx.splatCount(),
-      instances: splats.n + ground.n + bodies.n + bullets.n + particles.n,
+      instances: splats.n + ground.n + bodies.n + bullets.n + particles.n + top.n,
       sheetRedraws, floorBuilds,
     }),
     gl: gl.getContext(),

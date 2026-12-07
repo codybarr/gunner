@@ -1,7 +1,7 @@
 // The player's blasts (Blast Cap, Thrown Mag, steam bursts, the Slag Feeder's vent). Immediate, not a zone,
 // so they carry the bullet's element and run the same death reactions as a hit. Nested blasts use their own scratch.
 import { emit } from "../../core/events";
-import { Ev, Team, type SimState } from "../../core/types";
+import { BLAST_FROM_GUN, Ev, Team, type SimState } from "../../core/types";
 import { config } from "../../config";
 import { damageEnemy, queryEnemies } from "../enemies/api";
 import { damagePlayer } from "../player";
@@ -19,7 +19,7 @@ export function blast(
   if (depth >= DEPTH) return 0;
   const found = scratch[depth++]!;
   const en = s.enemies, cg = config.gun;
-  emit(s.events, Ev.Blast, x, y, r, hurtsPlayer ? Team.HurtsAll : Team.HurtsEnemies);
+  emit(s.events, Ev.Blast, x, y, r, (hurtsPlayer ? Team.HurtsAll : Team.HurtsEnemies) | BLAST_FROM_GUN);
   const n = queryEnemies(s, x, y, r, found);
   for (let k = 0; k < n; k++) {
     const e = found[k]!;

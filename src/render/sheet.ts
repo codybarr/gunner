@@ -20,6 +20,9 @@ export const NAMES = [
   "splat0", "splat1", "splat2", "splat3",
   "droplet", "spark", "casing", "puff", "fire0", "fire1", "stun",
   "stairClosed", "stairOpen", "vent", "bench",
+  // the loud parts
+  "bSaw", "bMissile", "bFlame", "bRing", "bShell", "bBomblet", "bMine", "bBee", "bDrone", "bGhost",
+  "reticle", "vortex", "cone", "smoke", "flameP", "orb",
 ] as const;
 export type SpriteName = (typeof NAMES)[number];
 export const S = Object.fromEntries(NAMES.map((n, i) => [n, i])) as { [K in SpriteName]: number };
@@ -34,6 +37,8 @@ export const SPR = new Float32Array(NAMES.length * 8);
 export const DRAWN_R = [0.42, 0.28, 0.6, 0.5];
 /** The bullet radius bullet sprites were drawn for. */
 export const DRAWN_BULLET_R = 0.14;
+/** Per BulletLook: the radius that look's sprite was drawn for (the renderer scales by `r / drawn`). */
+export const DRAWN_LOOK_R = [0.14, 0.14, 0.14, 0.14, 0.14, 0.14, 0.14, 0.3, 0.1, 0.32, 0.22, 0.22, 0.09, 0.3, 0.08, 0.2, 0.2];
 
 type Ctx = CanvasRenderingContext2D;
 type PathFn = (c: Ctx) => void;
@@ -376,6 +381,12 @@ const DEFS: Record<SpriteName, () => Def> = {
     draw(c) { for (let i = 0; i < 3; i++) flat(c, (k) => { k.save(); k.translate(-0.26 + i * 0.26, i === 1 ? -0.04 : 0.03); star(4, 0.1, 0.04)(k); k.restore(); }, pal.mark); },
   }),
   stairClosed: () => stair(false), stairOpen: () => stair(true),
+  bSaw: sawDef, bMissile: missileDef, bFlame: flameDef, bRing: ringDef, bShell: shellDef, bBomblet: bombletDef,
+  bMine: mineDef, bBee: beeDef, bDrone: droneDef, bGhost: ghostDef,
+  reticle: reticleDef, vortex: vortexDef, cone: coneDef,
+  smoke: () => ({ b: [-0.3, -0.3, 0.3, 0.3], draw: (c) => cel(c, (k) => { k.ellipse(-0.08, 0.02, 0.17, 0.15, 0, 0, Math.PI * 2); k.ellipse(0.1, -0.04, 0.16, 0.15, 0, 0, Math.PI * 2); k.ellipse(0.02, 0.1, 0.15, 0.12, 0, 0, Math.PI * 2); }, WHITE, GREY, 0.05) }),
+  flameP: () => ({ b: [-0.14, -0.3, 0.14, 0.06], draw: (c) => cel(c, (k) => { k.moveTo(-0.11, 0); k.quadraticCurveTo(-0.12, -0.15, 0.02, -0.28); k.quadraticCurveTo(0.12, -0.14, 0.11, 0); k.quadraticCurveTo(0, 0.05, -0.11, 0); k.closePath(); }, WHITE, GREY, 0.03) }),
+  orb: () => ({ b: [-0.3, -0.3, 0.3, 0.3], draw(c) { flat(c, E(0, 0, 0.27, 0.27), WHITE); flat(c, E(-0.05, -0.05, 0.12, 0.12), "#ffffff", false); c.beginPath(); c.arc(0, 0, 0.19, 0.3, 1.9); c.lineWidth = 0.04; c.strokeStyle = GREY; c.stroke(); } }),
   vent: () => ({
     b: [-0.5, -0.5, 0.5, 0.5],
     draw(c) {
@@ -397,6 +408,227 @@ const DEFS: Record<SpriteName, () => Def> = {
     },
   }),
 };
+
+// ───────────── the loud parts' sprites ─────────────
+// Tintable ones are drawn white (base) and grey (shade) so the batch's tint makes them brass, volt, flame or frost.
+
+/** A sawblade: a toothed disc, a hub, two holes. Spins, so one flat tone with a grey hub. */
+function sawDef(): Def {
+  return {
+    b: [-0.36, -0.36, 0.36, 0.36],
+    draw(c) {
+      const teeth = 12, r0 = 0.34, r1 = 0.25;
+      const blade: PathFn = (k) => {
+        for (let i = 0; i < teeth; i++) {
+          const a0 = (i / teeth) * Math.PI * 2, a1 = a0 + (0.62 / teeth) * Math.PI * 2, a2 = ((i + 1) / teeth) * Math.PI * 2;
+          if (i === 0) k.moveTo(Math.cos(a0) * r1, Math.sin(a0) * r1);
+          k.lineTo(Math.cos(a1) * r0, Math.sin(a1) * r0);
+          k.lineTo(Math.cos(a2) * r1, Math.sin(a2) * r1);
+        }
+        k.closePath();
+      };
+      flat(c, blade, WHITE);
+      flat(c, E(0, 0, 0.12, 0.12), GREY);
+      c.beginPath(); c.arc(0, 0, 0.12, 0, Math.PI * 2); ink(c, LW * 0.8);
+      c.fillStyle = pal.ink;
+      c.beginPath(); c.arc(0, 0, 0.035, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(0.18, 0, 0.03, 0, Math.PI * 2); c.arc(-0.18, 0, 0.03, 0, Math.PI * 2); c.fill();
+    },
+  };
+}
+
+function missileDef(): Def {
+  return {
+    b: [-0.34, -0.17, 0.32, 0.17],
+    draw(c) {
+      // fins, body, nose, a band
+      flat(c, poly([-0.3, -0.16, -0.12, -0.05, -0.12, 0.05, -0.3, 0.16, -0.24, 0]), GREY);
+      flat(c, (k) => { k.moveTo(-0.24, -0.075); k.lineTo(0.12, -0.075); k.quadraticCurveTo(0.31, 0, 0.12, 0.075); k.lineTo(-0.24, 0.075); k.closePath(); }, WHITE);
+      c.fillStyle = GREY; c.fillRect(0.02, -0.075, 0.05, 0.15);
+      c.beginPath(); c.moveTo(-0.24, -0.075); c.lineTo(-0.24, 0.075); ink(c, LW * 0.8);
+    },
+  };
+}
+
+function flameDef(): Def {
+  return {
+    b: [-0.36, -0.3, 0.38, 0.3],
+    draw(c) {
+      // a flame licking forward (+x): a tongue with a hot core
+      const tongue: PathFn = (k) => {
+        k.moveTo(0.36, 0); k.quadraticCurveTo(0.1, -0.3, -0.24, -0.2); k.quadraticCurveTo(-0.36, 0, -0.24, 0.2);
+        k.quadraticCurveTo(0.1, 0.3, 0.36, 0); k.closePath();
+      };
+      cel(c, tongue, WHITE, GREY, 0.06);
+      flat(c, (k) => { k.moveTo(0.22, 0); k.quadraticCurveTo(0, -0.13, -0.16, -0.08); k.quadraticCurveTo(-0.22, 0, -0.16, 0.08); k.quadraticCurveTo(0, 0.13, 0.22, 0); k.closePath(); }, "#fff6e0", false);
+    },
+  };
+}
+
+function ringDef(): Def {
+  return {
+    b: [-0.3, -0.3, 0.3, 0.3],
+    draw(c) {
+      // a chakram: a ring with six hooked blades
+      const blades: PathFn = (k) => {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(a + 0.55), sb = Math.sin(a + 0.55);
+          k.moveTo(ca * 0.19, sa * 0.19); k.lineTo(cb * 0.29, sb * 0.29); k.lineTo(Math.cos(a + 0.75) * 0.19, Math.sin(a + 0.75) * 0.19); k.closePath();
+        }
+      };
+      flat(c, blades, WHITE);
+      const ring: PathFn = (k) => { k.arc(0, 0, 0.21, 0, Math.PI * 2); k.moveTo(0.12, 0); k.arc(0, 0, 0.12, 0, Math.PI * 2, true); };
+      outline(c, ring);
+      c.beginPath(); ring(c); c.fillStyle = WHITE; c.fill("evenodd");
+      c.beginPath(); c.arc(0, 0, 0.165, 0, Math.PI * 2); c.lineWidth = 0.025; c.strokeStyle = GREY; c.stroke();
+    },
+  };
+}
+
+function shellDef(): Def {
+  return {
+    b: [-0.25, -0.25, 0.25, 0.25],
+    draw(c) {
+      flat(c, E(0, 0, 0.22, 0.22), WHITE);
+      c.fillStyle = GREY; c.fillRect(-0.22, -0.04, 0.44, 0.08);
+      c.beginPath(); c.arc(0, 0, 0.22, 0, Math.PI * 2); ink(c, LW * 0.8);
+      flat(c, R(-0.05, -0.3, 0.1, 0.1, 0.02), GREY);
+    },
+  };
+}
+
+function bombletDef(): Def {
+  return {
+    b: [-0.14, -0.18, 0.14, 0.14],
+    draw(c) {
+      flat(c, E(0, 0, 0.12, 0.12), WHITE);
+      c.beginPath(); c.moveTo(0.04, -0.1); c.quadraticCurveTo(0.1, -0.18, 0.04, -0.17); ink(c, LW * 0.9);
+    },
+  };
+}
+
+function mineDef(): Def {
+  return {
+    b: [-0.38, -0.38, 0.38, 0.38],
+    draw(c) {
+      flat(c, star(6, 0.36, 0.22, 1, 0), GREY);
+      flat(c, E(0, 0, 0.24, 0.24), WHITE);
+      c.beginPath(); c.arc(0, 0, 0.17, 0, Math.PI * 2); ink(c, LW * 0.6);
+      flat(c, E(0, 0, 0.08, 0.08), pal.voltCore);
+    },
+  };
+}
+
+function beeDef(): Def {
+  return {
+    b: [-0.2, -0.2, 0.22, 0.2],
+    draw(c) {
+      // wings (pale), striped brass body, a sting (+x is forward)
+      flat(c, (k) => { k.ellipse(-0.02, -0.11, 0.1, 0.06, -0.5, 0, Math.PI * 2); k.moveTo(0.06, 0.11); k.ellipse(-0.02, 0.11, 0.1, 0.06, 0.5, 0, Math.PI * 2); }, pal.voltCore);
+      cel(c, E(0, 0, 0.15, 0.09), pal.brass, pal.brassShade, 0.03);
+      c.fillStyle = pal.ink; c.fillRect(-0.06, -0.085, 0.035, 0.17); c.fillRect(0.03, -0.085, 0.035, 0.17);
+      c.beginPath(); c.moveTo(-0.15, 0); c.lineTo(-0.21, 0); ink(c, LW * 0.8);
+      flat(c, E(0.15, 0, 0.05, 0.05), pal.ink, false);
+    },
+  };
+}
+
+function droneDef(): Def {
+  return {
+    b: [-0.42, -0.36, 0.42, 0.3],
+    draw(c) {
+      // a brass clockwork drone: two rotor arms, a body with a lens
+      c.beginPath(); c.moveTo(-0.32, -0.12); c.lineTo(0.32, -0.12); ink(c, LW * 1.6);
+      for (const x of [-0.32, 0.32]) {
+        flat(c, E(x, -0.2, 0.1, 0.03), pal.steel);
+        flat(c, R(x - 0.03, -0.17, 0.06, 0.08, 0.02), pal.brassShade);
+      }
+      cel(c, E(0, 0.02, 0.2, 0.16), pal.brass, pal.brassShade, 0.05);
+      glint(c, -0.07, -0.05, 0.05, 0.025);
+      flat(c, E(0.04, 0.06, 0.07, 0.07), pal.ink);
+      flat(c, E(0.04, 0.06, 0.035, 0.035), pal.voltCore, false);
+      c.beginPath(); c.moveTo(-0.08, 0.17); c.lineTo(-0.11, 0.26); c.moveTo(0.08, 0.17); c.lineTo(0.11, 0.26); ink(c, LW);
+    },
+  };
+}
+
+function ghostDef(): Def {
+  return {
+    b: [-0.14, -0.17, 0.64, 0.26],
+    draw(c) {
+      // the pistol's outline, hollow: the ghost of your gun
+      const gun: PathFn = (k) => {
+        k.roundRect(0.0, -0.13, 0.6, 0.11, 0.03);
+        k.roundRect(-0.11, -0.15, 0.32, 0.17, 0.04);
+        poly([-0.09, 0.0, 0.08, 0.0, 0.04, 0.23, -0.12, 0.21])(k);
+      };
+      flat(c, gun, GREY);
+      c.save(); c.translate(0.02, 0.0); c.scale(0.92, 0.82);
+      c.beginPath(); gun(c); c.fillStyle = WHITE; c.fill();
+      c.restore();
+    },
+  };
+}
+
+function reticleDef(): Def {
+  return {
+    b: [-0.5, -0.5, 0.5, 0.5],
+    draw(c) {
+      const corner = (sx: number, sy: number): PathFn => (k) => {
+        k.moveTo(sx * 0.44, sy * 0.18); k.lineTo(sx * 0.44, sy * 0.44); k.lineTo(sx * 0.18, sy * 0.44);
+      };
+      for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+        c.beginPath(); corner(sx, sy)(c); ink(c, 0.09 + LW * 2);
+        c.beginPath(); corner(sx, sy)(c); c.lineWidth = 0.09; c.strokeStyle = WHITE; c.lineCap = "square"; c.stroke();
+      }
+      flat(c, E(0, 0, 0.06, 0.06), WHITE);
+    },
+  };
+}
+
+function vortexDef(): Def {
+  return {
+    b: [-1.02, -1.02, 1.02, 1.02],
+    draw(c) {
+      // a dark eye and four spiral arms
+      for (let arm = 0; arm < 4; arm++) {
+        const a0 = (arm / 4) * Math.PI * 2;
+        const path: PathFn = (k) => {
+          for (let i = 0; i <= 16; i++) {
+            const t = i / 16, a = a0 + t * 2.6, r = 0.18 + t * 0.78, w = 0.03 + (1 - t) * 0.1;
+            const x = Math.cos(a) * (r + w), y = Math.sin(a) * (r + w);
+            if (i === 0) k.moveTo(x, y); else k.lineTo(x, y);
+          }
+          for (let i = 16; i >= 0; i--) {
+            const t = i / 16, a = a0 + t * 2.6, r = 0.18 + t * 0.78, w = 0.03 + (1 - t) * 0.1;
+            k.lineTo(Math.cos(a) * (r - w), Math.sin(a) * (r - w));
+          }
+          k.closePath();
+        };
+        cel(c, path, WHITE, GREY, 0.04);
+      }
+      flat(c, E(0, 0, 0.2, 0.2), pal.ink);
+      c.beginPath(); c.arc(0, 0, 0.13, 0, Math.PI * 2); c.lineWidth = 0.03; c.strokeStyle = WHITE; c.stroke();
+    },
+  };
+}
+
+function coneDef(): Def {
+  return {
+    b: [-0.05, -0.75, 1.02, 0.75],
+    draw(c) {
+      // a shockwave front: a thick arc band, the apex at the origin, opening along +x
+      const half = 0.62;
+      const band: PathFn = (k) => {
+        k.arc(0, 0, 0.98, -half, half);
+        k.arc(0, 0, 0.78, half, -half, true);
+        k.closePath();
+      };
+      cel(c, band, WHITE, GREY, 0.05);
+      c.beginPath(); c.arc(0, 0, 0.6, -half * 0.8, half * 0.8); ink(c, LW * 1.2);
+    },
+  };
+}
 
 function fire(frame: number): Def {
   return {

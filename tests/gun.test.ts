@@ -1116,6 +1116,8 @@ describe("soak", () => {
       ["saw-launcher", "overdrive", "salvo-mag", "singularity-rounds", "mortar", "executioners-leaf", "cinder-heels", "hive"],
       ["rocket-rack", "ripper", "frost-purge", "cinder-rounds", "concussion", "soot-mark", "blink-coil", "second-hand"],
       ["hookbore", "capacitor", "thrown-mag", "rime-rounds", "tesla-coil", "seeker-lens", "thunder-stomp", "orbit-saws"],
+      ["buckmaw", "drumfire", "salvo-mag", "cluster-rounds", "tesla-coil", "lock-on", "storm-step", "second-hand"],
+      ["buckmaw", "gatling", "nova-mag", "seedshot", "tesla-coil", "seeker-lens", "storm-step", "second-hand"],
     ];
     for (const ids of worstGuns) {
       const s = arena(9);

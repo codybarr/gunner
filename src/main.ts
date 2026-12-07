@@ -3,7 +3,7 @@ import { clearEdges } from "./core/input";
 import { BF, Ev, Team, type Vec2 } from "./core/types";
 import { config } from "./config";
 import { fillBotInput } from "./dev/bot";
-import { fillStress } from "./dev/stress";
+import { fillHorde, fillStress } from "./dev/stress";
 import { createGame } from "./game";
 import { localStore } from "./meta/save";
 import { createDebugDraw } from "./render/debugDraw";
@@ -17,6 +17,9 @@ const seedArg = q.get("seed");
 const SEED = seedArg !== null ? Number(seedArg) >>> 0 : undefined;
 const STRESS = q.get("scene") === "stress";
 const BOT = flag("bot");
+/** ?horde=n: keep n enemies round the player (real play against a crowd); ?give=a,b: fit these parts at the start */
+const HORDE = Math.max(0, Number(q.get("horde") ?? 0) | 0);
+const GIVE = (q.get("give") ?? "").split(",").filter(Boolean);
 
 loadTuning();
 const proofEvery = q.get("proofEvery");
@@ -85,6 +88,11 @@ function readInput(): void {
 
 if (flag("autostart") || STRESS) game.startRun();
 if (STRESS) fillStress(s);
+if (GIVE.length) {
+  for (const id of GIVE) game.debug.give(id);
+  // keep the given gun through the climb: take nothing at a bench
+  if (BOT) setInterval(() => { if (s.run.phase === "bench") game.patchUp(); }, 250);
+}
 
 // ---- stats for scripts (window.__game), at 4 Hz
 const stats = { fps: 0, frameMs: 0, simMs: 0, enemies: 0, bullets: 0, calls: 0 };
@@ -143,6 +151,7 @@ function frame(now: number): void {
   if (acc > DT) acc = DT;
   if (steps > 0) hitStop();
   if (STRESS) fillStress(s);
+  if (HORDE > 0) fillHorde(s, HORDE);
   statSim += performance.now() - t0;
   renderer.draw(s, acc / DT, dtReal);
   overlay?.draw(s, acc / DT, dtReal);

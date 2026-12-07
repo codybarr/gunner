@@ -2,7 +2,7 @@
 // Everything a part spawns here is a real bullet or zone, so it carries the round's element and every flag behaviour.
 // Nothing here allocates.
 import { emit } from "../../core/events";
-import { BF, BulletLook, Element, Ev, Team, ZoneKind, type SimState } from "../../core/types";
+import { BF, BLAST_FROM_GUN, BulletLook, Element, Ev, Team, ZoneKind, type SimState } from "../../core/types";
 import { config } from "../../config";
 import { damageEnemy, queryEnemies } from "../enemies/api";
 import { spawnZone } from "../enemies/zones";
@@ -193,7 +193,7 @@ export function updateGunZones(s: SimState, dt: number): void {
 export function shockwave(s: SimState, x: number, y: number, r: number, dmg: number, knock: number, stun: number, element: number): number {
   const en = s.enemies;
   emit(s.events, Ev.Nova, x, y, r, element);
-  emit(s.events, Ev.Blast, x, y, r, Team.HurtsEnemies);
+  emit(s.events, Ev.Blast, x, y, r, Team.HurtsEnemies | BLAST_FROM_GUN);
   const n = queryEnemies(s, x, y, r, near);
   let hit = 0;
   for (let k = 0; k < n; k++) {

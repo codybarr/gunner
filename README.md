@@ -28,32 +28,35 @@ bun run bench               # alone on the machine
 | `god=1` | The player can't be hurt. |
 | `nogui=1` | No tuning panel (` toggles it otherwise). |
 | `proofEvery=<n>` | Override `config.meta.proofEvery`. |
+| `give=<id,id>` | Fit these parts at the start (ids from `PART_LOOKS` in `src/sim/gun/parts/index.ts`); with `bot=1` the bot takes nothing at benches. |
+| `horde=<n>` | Keep n Drudges and Skitters rising round the player (real play against a crowd; bench and screenshots). |
 
 `window.__game = { game, renderer, config, stats }`; `stats = { fps, frameMs, simMs, enemies, bullets, calls }` at 4 Hz.
 
 ## Budgets
 
-Measured 2026-12-06 at integration, headless Chromium (ANGLE on an RTX 5070), 1440×900 at DPR 2, `bun run bench`
-alone on the machine. *Stress*: `?scene=stress` (300 enemies, 600 bullets, 1,024 particles, 256 splats, ~2,970
-instances). *Play*: `?autostart=1&bot=1&seed=7&god=1` for 60 s with Scattermouth + Fan Hammer + Drum + Seedshot +
-Ricochet Crown + Second Hand (`--give`; Seedshot and Galvanic share the round slot, a Galvanic + Bell Charm run
-measured the same).
+Measured 2026-12-06 after the loud-parts rebuild, headless Chromium (ANGLE on an RTX 5070), 1440×900 at DPR 2,
+`bun run bench` alone on the machine. *Stress*: `?scene=stress` (300 enemies, 600 bullets, 1,024 particles, 256
+splats). *Play*: `?autostart=1&bot=1&seed=7&god=1&horde=300` for 60 s (300 bodies kept round the player) with the
+worst stacked gun from the soak test, Buckmaw + Gatling Crank + Kettle Drum + Cluster Rounds + Flamer Nozzle +
+Lock-on Pod + Storm Step + Clockwork Drone (`--give`); the lightning gun (Thunder Rail + Drumfire + Leyden Jar +
+Seedshot + Tesla Coil + Strike Caller + Mine Spurs + Tesla Halo) measured 0.41 ms sim, 0.19 ms render, 6 calls.
 
-| | Budget | Stress | Play (60 s) |
+| | Budget | Stress | Play (60 s, 300 bodies) |
 | --- | --- | --- | --- |
-| Whole frame (rAF median / p95) | ≤ 16.7 ms median | 16.70 / 16.70 ms | 16.70 / 16.70 ms |
+| Whole frame (rAF median / p95) | ≤ 16.7 ms median | 16.70 / 16.70 ms | 16.70 / 16.80 ms |
 | Worst frame after the first second | ≤ 33 ms | 16.8 ms | 16.8 ms (0 over 33) |
-| Simulation (JS) | ≤ 4 ms | 0.31 ms median, 0.43 worst | 0.03 ms median, 0.09 worst |
-| Render (CPU submit + GPU, forced readback) | ≤ 4 ms | 0.19 ms | 0.06 ms |
-| Draw calls | ≤ 16 | 6 | 6 at most |
-| JS heap over 30 s | flat or slow saw-tooth (< 1 MB/s) | +0.08 MB/s, saw-tooth 8–12 MB | +0.12 MB/s, saw-tooth 8–15 MB |
+| Simulation (JS) | ≤ 4 ms | 0.31 ms median, 0.41 worst | 0.36 ms median, 0.48 worst |
+| Render (CPU submit + GPU, forced readback) | ≤ 4 ms | 0.17 ms | 0.16 ms |
+| Draw calls | ≤ 16 | 6 | 7 at most |
+| JS heap over 30 s | flat or slow saw-tooth (< 1 MB/s) | +0.02 MB/s, saw-tooth 9–13 MB | +0.03 MB/s, saw-tooth 10–13 MB |
 
-The frame is vsync-bound: every budget has more than 10× headroom on this machine. Floor 1 peaks at about 16 bodies,
-so the stress scene is the real test of the horde.
+The frame is vsync-bound: every budget has about 10× headroom on this machine.
 
 ```sh
 bun run bench -- --url "http://localhost:3001/?scene=stress&nogui=1" --seconds 30
-bun run bench -- --url "http://localhost:3001/?autostart=1&bot=1&seed=7&god=1&nogui=1" --seconds 60 \
-  --give scattermouth,fan-hammer,seedshot,drum,ricochet-crown,second-hand
+bun run bench -- --url "http://localhost:3001/?autostart=1&bot=1&seed=7&god=1&nogui=1&horde=300" --seconds 60 \
+  --give buckmaw,gatling,nova-mag,cluster-rounds,flamer,lock-on,storm-step,drone
+bun scripts/part-shots.ts --url http://localhost:3001 --out shots/parts   # guns mid-fight against a horde
 bun run e2e -- --url http://localhost:3001 --out shots/e2e      # the browser end-to-end journey
 ```

@@ -117,19 +117,20 @@ of bullets. Rules that keep it that way:
 Eight slots, one part in each. Each slot answers **one question**, so parts in the same slot
 compete with each other and parts in different slots combine.
 
-| Slot | The question it answers | Plain pistol |
+| Slot | The verb it owns | Plain pistol |
 | --- | --- | --- |
-| **Barrel** | What shape does a shot take as it leaves? | One bullet, straight. |
-| **Action** | When does the gun fire? | Once per click. |
-| **Magazine** | How long can you keep firing, and what does a reload do? | 8 rounds, 1.1 s reload. |
-| **Round** | What does a hit do? | Damage, a little knockback. |
-| **Muzzle** | What does a bullet do in flight, and when it stops? | Flies straight, stops at the first thing. |
-| **Sight** | Which shots are special? | None are. |
-| **Grip** | What does the gun do to you? | Nothing. |
-| **Charm** | Which rule is broken? | None. |
+| **Barrel** | The form a shot takes: pellets, a ring blade, sawblades, rockets, a rail. | One bullet, straight. |
+| **Action** | How it fires: spin-up, burst, charge, a beat, overdrive. | Once per click. |
+| **Magazine** | The reload as an event: a grenade, a nova, a lightning discharge, a frost purge, a salvo. | 8 rounds, 1.1 s reload. |
+| **Round** | The payload: fire, frost, splits, bomblets, singularities. | Damage, a little knockback. |
+| **Muzzle** | What happens at the muzzle: a shockwave, a blast, a flame cone, a tesla bolt, a mortar. | Nothing. |
+| **Sight** | Targeting: homing, paint, missile locks, called strikes, executions. | None. |
+| **Grip** | The dash as a verb: a fire trail, a stomp, a blink, mines, a ring of shot. | A plain dash. |
+| **Charm** | Company and auras: orbit saws, a lightning halo, a drone, a hive, the ghost gun. | None. |
 
-Why these eight: they follow a bullet's life in order (trigger → magazine → barrel → flight →
-hit), plus the shooter (grip), a condition (sight) and one wildcard (charm). A new part
+Why these eight: they follow a bullet's life in order (trigger → magazine → barrel → muzzle →
+hit), plus targeting (sight), the dash (grip) and the company you keep (charm). Every part owns
+one loud verb you can see from across the room; percentages only ever ride along as costs. A new part
 always has an obvious home, and two parts that would cancel each other out usually end up
 in the same slot, where you can only have one.
 
@@ -200,9 +201,12 @@ Three layers, from cheapest to most authored:
    | **Shock** | The next hit on it arcs to two neighbours. | Arcs light burning ground. |
    | **Soot mark** | Takes +50%; homing and arcs prefer it; passes on when its bearer dies. | Any crit on a marked enemy spreads the mark. |
 
-   Only one round type fits the gun, so a second element has to come from somewhere else:
-   a magazine that vents fire, a blast, the enemies' own explosions. That's on purpose.
-   Reactions are something you arrange, not something one part hands you.
+   The elements are spread across slots on purpose: fire comes from Cinder Rounds, the Flamer
+   Nozzle, Cinder Heels and called strikes; frost from Rime Rounds and the Frost Purge;
+   lightning from the Tesla Coil, Leyden Jar, Tesla Halo, Blink Coil, Mine Spurs and Strike
+   Caller; paint from the Soot Painter and Lock-on Pod. So a burning, frozen, shocked horde is
+   always a build away. Reactions are something you arrange from two slots, not something one
+   part hands you.
 3. **Hallmarks: named combinations.** Certain sets of parts strike a **hallmark**: a named
    bonus rule that exists only while all of them are on the gun (the runeword idea). The
    game doesn't list them. The first time you assemble one it is struck with its own sound
@@ -213,114 +217,116 @@ Three layers, from cheapest to most authored:
 
 Written for illustration, not balanced.
 
-* **Emergent, no special code: the wire.** *Longbore* (bullets pierce) + *Seedshot* (a hit
-  splits the bullet in three) + *Galvanic Rounds* (hits arc to neighbours). One bullet down
-  a corridor of Drudges pierces, splits at each body, and every split arcs. The cost is
-  real: the Longbore fires slowly and each split is weak, so alone against one Bulwark this
-  gun is poor.
-* **A reaction you arrange: the quench engine.** *Slag Feeder* (no reloads; the gun
-  overheats and vents a ring of fire round you) + *Rime Rounds* (chill). Let the horde
-  close in, overheat on purpose to light all of them, then shoot the burning ring: every
-  chilled hit is a steam burst. You fight at arm's length with a gun that locks for two
-  seconds when it vents.
-* **A hallmark: Kaleidoscope.** *Hollow Glass* (bullets shatter into four fragments on
-  walls) + *Ricochet Crown* (bullets bounce twice, gaining damage per bounce). Struck
-  together: fragments inherit the bounces, and each bounce splits once more. Small rooms
-  become blenders. Open halls give you nothing, so you start choosing where to fight.
+* **Emergent, no special code: the shrapnel storm.** *Ripper* (a six-round sweeping burst) +
+  *Seedshot* (every hit splits in three) + *Cluster Rounds* (a bullet that stops scatters
+  bomblets). Children inherit, so every split ends in its own bomblets: one click carpets the
+  front rank. The cost is real: a long beat of nothing after each burst, and weak splits
+  against a single Bulwark.
+* **A reaction you arrange: the quench engine.** *Flamer Nozzle* (a cone of fire every shot) +
+  *Frost Purge* (a reload freezes everything within four tiles). Let them close, burn the
+  crowd, then reload: every frozen, burning body bursts into steam. You fight at arm's length
+  and walk at half speed while the purge runs.
+* **A hallmark: Storm Front.** *Thunder Rail* (an instant beam through everything) + *Tesla
+  Coil* (a chaining bolt every shot). Struck together, every body the rail pierces throws
+  lightning to two neighbours: a corridor of Drudges lights up end to end. The rail is slow
+  and the magazine small, so open flanks still bite.
 
 ### Starting parts (40)
 
 One line each. *Cost in italics.* S = stock, T = tooled, G = signed. Names are ours.
+Every part does something you can see from across the room: a beam, a bolt, a blade, a blast.
 
-**Barrel: the shape of a shot**
-
-| Part | | Does |
-| --- | --- | --- |
-| Scattermouth | S | Five pellets in a fan. *Each does 40%; range is short.* |
-| Longbore | S | Faster bullets, longer range, pierces one enemy. *Fires 25% slower.* |
-| Twinned Barrel | T | Two bullets side by side. *Each shot uses two rounds.* |
-| Hookbore | T | Bullets fly a wide curve and come back, hitting on the way out and on the way home. *Nothing flies straight any more.* |
-| Organ Pipes | G | Each shot fired without a pause adds a barrel: 1, 2, 3, up to 5 bullets. *Pause, reload or get hit and it's back to one.* |
-
-**Action: when it fires**
+**Barrel: the form a shot takes**
 
 | Part | | Does |
 | --- | --- | --- |
-| Fan Hammer | S | Hold to fire, fast. *The spread opens the longer you hold.* |
-| Three-Tap | S | Three rounds per click. *A beat of nothing between bursts.* |
-| Slow Hand | T | Hold to charge up to 1.2 s: four times the damage, a bigger bullet, pierces two. *A tap does half damage.* |
-| Heartbeat Action | T | The gun fires itself on a steady beat while you hold. Every fourth beat hits three times as hard. *You don't choose the moment.* |
-| Walking Sear | G | Fires by itself while you move, faster the faster you go. *Stand still and it's silent.* |
+| Buckmaw | S | Six pellets in a wide fan that hurl the front rank of the horde back. *Each pellet does 40%; range is short.* |
+| Hookbore | S | Throws a spinning ring blade that carves out in a teardrop and comes home, cutting everything on both legs. *Fires 30% slower, and nothing flies straight any more.* |
+| Sawmill | T | Launches heavy sawblades that grind through the horde and ricochet off walls three times. *Saws are slow, and the gun fires 40% slower.* |
+| Rocket Rack | T | Every shot is a micro-rocket: it leaves slow, roars up to speed, swerves toward the horde and bursts on impact. *Each rocket uses two rounds, and a burst at your feet hurts you.* |
+| Thunder Rail | G | Every shot is a rail: an instant beam that pierces everything to the wall. *Fires less than half as fast, from a magazine half the size.* |
 
-**Magazine: how long, and what a reload does**
-
-| Part | | Does |
-| --- | --- | --- |
-| Drum | S | Three times the rounds. *Twice the reload, and you walk slower during it.* |
-| Thrown Mag | T | Reloading throws the old magazine at the cursor as a bomb. The more rounds left in it, the bigger the blast. *Magazine is a third smaller.* |
-| Last Word | T | The last round in each magazine hits four times as hard and triggers every on-hit effect twice. *The rounds before it do 15% less.* |
-| Slag Feeder | T | No magazine. The gun heats as it fires and cools when it rests. *Overheat and it locks for 2 s and vents a ring of fire round you.* |
-| Magpie Clip | G | Never reloads. Each kill loads two rounds and each brass picked up loads one. *Run dry in an empty room and you have a club.* |
-
-**Round: what a hit does**
+**Action: how it fires**
 
 | Part | | Does |
 | --- | --- | --- |
-| Cinder Rounds | S | Hits set enemies burning. *Less damage up front.* |
-| Rime Rounds | S | Hits chill. Four stacks freeze; the frozen shatter. *Less knockback: they keep coming, slowly.* |
-| Galvanic Rounds | T | Hits shock, and arc to two neighbours for half. *A lone enemy takes less.* |
-| Seedshot | T | A hit splits the bullet into three smaller ones that fly on. *Each is 35%.* |
-| Hollow Glass | G | Bullets shatter on walls into four ricocheting fragments. *A direct hit does 30% less.* |
+| Gatling Crank | S | Hold to fire. The barrels spin up from a crawl to a roaring stream of lead in a second and a half. *Each round does 65%, and the stream sprays wider at full spin.* |
+| Ripper | S | A click rips six rounds in a tenth of a second, sweeping across the horde in a fan. *Then a long beat of nothing.* |
+| Capacitor Coil | T | Hold to charge for a second. A full charge looses a crackling rail beam: five times the damage, through everything. *A tap does 60%.* |
+| Drumfire | T | The gun fires itself on a fast beat while you hold. Every fourth beat it also rings out twelve rounds all around you. *You don't choose the moment.* |
+| Overdrive Boiler | G | Hold to fire; the gun heats as it fires. At full heat it roars into overdrive for 3 s: three times the rate, every round piercing. Then it vents a nova of steam and shot. *The vent locks the gun for a second.* |
 
-**Muzzle: flight and ending**
-
-| Part | | Does |
-| --- | --- | --- |
-| Ricochet Crown | S | Bullets bounce off walls twice, gaining 25% per bounce. *The first flight does a little less.* |
-| Bellows | S | Every shot shoves back whatever stands close in front of you. *Shoves you back too.* |
-| Whistler | T | Bullets bend toward the nearest enemy. *Bullets are 30% slower.* |
-| Blast Cap | T | A bullet that stops (wall, end of range, last pierce) goes off in a small blast. *Range is a third shorter. A blast at your feet hurts you.* |
-| Lingerer | G | Bullets stop at the end of their range and hang there as mines. Reload and every hanging bullet flies to the cursor. *Hanging bullets fade after 4 s.* |
-
-**Sight: which shots are special**
+**Magazine: the reload is an event**
 
 | Part | | Does |
 | --- | --- | --- |
-| Notch Sight | S | A hit in the last third of a bullet's range is a crit. *Close hits do 20% less.* |
-| Bead of Calm | S | Stand still half a second: the next shot does 2.5 times the damage and flies dead straight. *Moving shots spread a little wider.* |
-| Soot Mark | T | The enemy nearest the cursor is marked (see statuses). *Unmarked enemies take 15% less.* |
-| Crowd Reader | T | +8% damage per enemy within four tiles of you, up to +120%. *Alone, -20%.* |
-| Executioner's Leaf | G | Any hit kills an enemy under a quarter of its life. *Enemies above three quarters take half damage.* |
+| Grenade Mag | S | Reloading lobs the old magazine at the cursor as a grenade. The more rounds left in it, the bigger the blast. *The magazine is a quarter smaller.* |
+| Kettle Drum | S | Every reload looses a ring of sixteen of your rounds all around you. *Reloads take 30% longer.* |
+| Leyden Jar | T | Every round you fire charges the jar. Reloading discharges it: a bolt leaps to one enemy per round spent, and each bolt chains on twice. *Reloads take 20% longer.* |
+| Frost Purge | T | Reloading vents liquid frost: everything within four tiles freezes solid. *Reloads take 50% longer, and you walk at half speed while they run.* |
+| Salvo Magazine | G | Every reload launches a homing rocket for each round spent, up to twelve, and each one bursts. *Reloads take twice as long.* |
 
-**Grip: what the gun does to you**
-
-| Part | | Does |
-| --- | --- | --- |
-| Slide Grip | S | The dash comes back 40% sooner and loads three rounds. *It's shorter.* |
-| Kicker Stock | S | +20% damage; each shot kicks you backward. *It kicks you backward.* (It's also how you cross a room.) |
-| Anchor Grip | T | One plate of armour that comes back each room. *You walk 15% slower.* |
-| Knuckle Guard | T | Dashing through enemies hurts them and throws them aside. *The dash's moment of safety is halved.* |
-| Smith's Glove | G | Press reload again at the right moment: an instant reload and +50% damage for that magazine. *Miss and the gun jams for 1.5 s.* |
-
-**Charm: the rule it breaks**
+**Round: the payload**
 
 | Part | | Does |
 | --- | --- | --- |
-| Bell Charm | T | Every fifth shot is a bell shot: three times the size, pierces everything, triggers every on-hit effect. *The four between do 10% less.* |
-| Lodestone | T | Brass flies to you from anywhere. Every 25 brass fires a ring of twelve bullets of your own rounds. *Rerolls cost double.* |
-| Grudge Token | T | Being hurt slows time for 1.5 s and makes your next magazine do double. *One pip less of life.* |
-| Second Hand | G | A ghost of your gun circles you and repeats every shot 0.4 s later at half damage. *Your own shots do 25% less.* |
-| Glass Charm | G | Double damage. *Two pips of life.* |
+| Cinder Rounds | S | Hits set enemies burning, and the burning die in a burst that lights their neighbours. *Less damage up front.* |
+| Rime Rounds | S | Hits chill. Four stacks freeze solid, and the frozen shatter into ice shards. *Less knockback: they keep coming, slowly.* |
+| Seedshot | T | Every hit splits the bullet into three that fly on and carry everything it carried. *Each split does 35%.* |
+| Cluster Rounds | T | Wherever a bullet stops it bursts open, scattering four bomblets that each go off. *A direct hit does 25% less, and range is a fifth shorter.* |
+| Singularity Rounds | G | Where a bullet stops it tears open a singularity that drags the horde into a knot for a second, then bursts. *Bullets do 30% less, and one shot opens one singularity at most.* |
 
-**Hallmarks to start with** (hidden until struck):
+**Muzzle: what happens at the muzzle**
+
+| Part | | Does |
+| --- | --- | --- |
+| Concussion Bell | S | Every shot also booms out a shockwave cone that hurls back and staggers whatever stands close in front. *It shoves you back too.* |
+| Blast Cap | S | Every bullet goes off in a blast where it stops: a wall, the end of its range, its last body. *Range is a third shorter. A blast at your feet hurts you.* |
+| Flamer Nozzle | T | Every shot also roars out a cone of flame that sets alight everything it licks. *Bullets fly a fifth shorter.* |
+| Tesla Coil | T | Every shot looses a bolt of lightning from the muzzle that chains through up to five enemies, shocking each. *Bullets do 20% less.* |
+| Siege Mortar | G | Every third shot also lobs a mortar shell at the cursor, over walls and heads, landing in a huge blast. *A shell that lands at your feet hurts you, and your bullets fly a fifth shorter.* |
+
+**Sight: targeting**
+
+| Part | | Does |
+| --- | --- | --- |
+| Seeker Lens | S | Bullets hunt: they swerve hard into the nearest enemy, painted ones first. *Bullets fly 25% slower.* |
+| Soot Painter | S | The three enemies nearest the cursor are painted: they take +50%, bullets and lightning go for them first, and the paint passes on when they die. *Unpainted enemies take 15% less.* |
+| Lock-on Pod | T | Sweep the cursor over the horde to lock up to four enemies. Every fifth shot launches a rocket at each lock. *Bullets do 10% less.* |
+| Strike Caller | T | While you fire, every 3 s the ground under the cursor is called in: a brass ring, then a lance of lightning from the sky that blasts it and leaves it burning. *Your own bullets do 15% less.* |
+| Executioner's Leaf | G | Any hit kills an enemy under a quarter of its life, and the executed burst into six shards of your rounds. *Enemies above three quarters take half damage.* |
+
+**Grip: the dash is a verb**
+
+| Part | | Does |
+| --- | --- | --- |
+| Cinder Heels | S | Your dash runs a third longer and leaves a trail of burning ground behind it. *The dash comes back 20% slower.* |
+| Thunder Stomp | S | Your dash lands in a stomp: a shockwave that hurls back and stuns everything within two and a half tiles. *The dash's moment of safety is halved.* |
+| Blink Coil | T | Your dash is a blink: you vanish and reappear five tiles on, and lightning strikes everything along the line. *The dash comes back 30% slower.* |
+| Mine Spurs | T | Every dash scatters three shock mines behind you. Anything that touches one sets it off in a crackling blast. *The dash comes back 25% slower.* |
+| Storm Step | G | Your dash comes back twice as fast, and every dash fires a ring of twelve of your rounds. *The dash's moment of safety is a third as long.* |
+
+**Charm: company and auras**
+
+| Part | | Does |
+| --- | --- | --- |
+| Orbit Saws | S | Two sawblades circle you, grinding whatever they touch. *You walk 10% slower.* |
+| Tesla Halo | S | Every 0.7 s lightning leaps from you to the two nearest enemies, and chains on once more. *One pip less of life.* |
+| Clockwork Drone | T | A clockwork drone hovers at your shoulder and fires your own rounds at the nearest enemy, three times a second. *Your own shots do 15% less.* |
+| Brass Hive | T | Every kill lets loose a clockwork bee that hunts the horde and stings through two bodies. Up to twelve fly at once. *Your own shots do 10% less.* |
+| Second Hand | G | The ghost of your gun circles you and repeats every shot 0.4 s later at half damage. *Your own shots do 25% less.* |
+
+**Hallmarks** (hidden until struck):
 
 | Hallmark | Parts | Rule while struck |
 | --- | --- | --- |
-| Kaleidoscope | Hollow Glass + Ricochet Crown | Fragments bounce, and each bounce splits once more. |
-| Carillon | Bell Charm + Three-Tap | The third round of every burst is a bell shot. |
-| Powder Trail | Cinder Rounds + Blast Cap | Blasts leave burning ground for 3 s. |
-| Metronome | Heartbeat Action + Last Word | The heavy beat is always the last word; each kill quickens the beat until you reload. |
-| Minefield | Lingerer + Thrown Mag | The thrown magazine sets off every hanging bullet it passes. |
+| Storm Front | Thunder Rail + Tesla Coil | Every enemy a rail pierces throws lightning to two of its neighbours. |
+| Event Horizon | Singularity Rounds + Siege Mortar | Mortar shells tear open a singularity three times the size that drags in half the room, then bursts for triple. |
+| Sawstorm | Sawmill + Orbit Saws | A fired saw that runs out of flight swings round and joins your orbit for 3 s: a whirling wall of blades. |
+| Steam Engine | Flamer Nozzle + Rime Rounds | Steam bursts are twice the size and twice as hot. |
+| Thunderdome | Tesla Halo + Thunder Stomp | Every stomp is also a ring of lightning: a bolt to every enemy within five tiles. |
+| Hive Mind | Brass Hive + Soot Painter | Bees live twice as long, hunt painted enemies first, and paint everything they sting. |
+| Overclock | Overdrive Boiler + Tesla Coil | In overdrive the coil throws a bolt with every round, chaining twice as far and twice as long. |
 
 ## Stamping: unlocking a part for good
 

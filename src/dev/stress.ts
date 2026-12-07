@@ -24,6 +24,28 @@ function floorTile(s: SimState, out: { x: number; y: number }): boolean {
 const at = { x: 0, y: 0 };
 let placedOn: Uint8Array | null = null;
 
+/**
+ * `?horde=n` (real play against a big crowd, for the bench and screenshots): keep n enemies alive around the player,
+ * rising from open floor 5 to 13 tiles away in the room it stands in. The room's own waves still come.
+ */
+export function fillHorde(s: SimState, n: number): void {
+  const f = s.floor, rng = s.rng.fx, p = s.player;
+  if (s.run.phase !== "play" || p.room < 0) return;
+  const room = f.rooms[p.room];
+  if (!room) return;
+  let budget = 6;   // a few a frame, so they arrive as a stream, not a wall
+  for (let tries = 0; s.enemies.n < n && budget > 0 && tries < 60; tries++) {
+    const a = rng.range(0, Math.PI * 2), d = rng.range(5, 13);
+    const tx = Math.floor(p.x + Math.cos(a) * d), ty = Math.floor(p.y + Math.sin(a) * d);
+    if (tx <= room.x || ty <= room.y || tx >= room.x + room.w - 1 || ty >= room.y + room.h - 1) continue;
+    if (f.tiles[ty * f.w + tx] !== Tile.Floor) continue;
+    // the walking horde only: no telegraphs, so the gun is what you see
+    const kind = rng.next() < 0.7 ? EnemyKind.Drudge : EnemyKind.Skitter;
+    spawnEnemy(s, kind, tx + 0.5, ty + 0.5, false);
+    budget--;
+  }
+}
+
 export function fillStress(s: SimState): void {
   const f = s.floor, rng = s.rng.fx, p = s.player;
   if (placedOn !== f.tiles) {

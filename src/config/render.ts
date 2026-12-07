@@ -18,6 +18,8 @@ export const ashpits = {
   door: "#5d4630", doorShade: "#45331f",
   vent: "#26292f",
   ice: "#bcd6e6", ember: "#7a3a1c",
+  // the loud parts: player effects, never vermilion (that means "this will hurt you")
+  volt: "#6fe6ff", voltCore: "#e9fdff", flame: "#ffb43c", frost: "#c9ecff", grav: "#a98cff", steam: "#e9e6dc", steel: "#c9ccd2",
 };
 
 export const render = {

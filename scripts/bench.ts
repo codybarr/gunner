@@ -8,7 +8,7 @@
  *     (CPU submission + GPU work, the GPU is forced to finish by the readback)
  * Real play (the second check in docs/spike-plan.md, "Perf check"):
  *   bun run bench -- --url "http://localhost:3000/?autostart=1&bot=1&seed=7&god=1&nogui=1" --seconds 60 \
- *     --give scattermouth,fan-hammer,seedshot,drum
+ *     --give buckmaw,gatling,nova-mag,cluster-rounds,flamer,lock-on,storm-step,drone   (add &horde=300 to the url for a crowd)
  * gives the parts with debug.give, patches up at every bench so the bot keeps climbing, and also reports the worst
  * frame after the first second, frames over 33 ms, sim ms over the run (from the 4 Hz stats) and the JS heap every
  * second for the last 30 s (its slope: a steady climb over ~1 MB/s means something allocates per frame).

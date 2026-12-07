@@ -42,7 +42,7 @@ export const Ev = {
   ReloadStart: 10,  // x,y               a seconds
   ReloadEnd: 11,    // x,y
   Empty: 12,        // x,y               (trigger pulled on an empty gun)
-  Blast: 13,        // x,y               a radius       b team
+  Blast: 13,        // x,y               a radius       b team (+ BLAST_FROM_GUN when the player's gun made it: additive)
   Pickup: 14,       // x,y               a pickup kind  b value
   RoomLock: 15,     // x,y room centre   a room id
   WaveStart: 16,    // x,y room centre   a wave number  b waves in room
@@ -60,6 +60,8 @@ export const Ev = {
   Cone: 27,         // x,y apex          a angle        b radius        (a shockwave cone)
 } as const;
 export type EvType = (typeof Ev)[keyof typeof Ev];
+/** Additive: a bit or-ed into Ev.Blast's b when the blast is the player's own (the renderer draws it as yours). */
+export const BLAST_FROM_GUN = 4;
 
 export interface EventQueue {
   n: number; readonly cap: number;                 // cap 512; emit() drops when full

@@ -27,7 +27,7 @@ export interface GunExtra {
   hangTime: number;
   /** horde speed multiplier this tick, written by a part's onTick (Grudge Token); runtime, not a build value */
   hordeSlow: number;
-  /** brass flies to the player from anywhere (Lodestone) */
+  /** brass flies to the player from anywhere (no part sets it today; kept for later parts) */
   magnetAll: boolean;
   /** rerolls at the bench cost this many times as much */
   rerollMult: number;
