@@ -24,6 +24,43 @@ let lastDir = -1;
 /** ticks the bot has been fighting with nothing in sight */
 let blind = 0;
 
+// hunting: a breadth-first field from the prey's tile, rebuilt every half second
+let hdist = new Int32Array(0), hqueue = new Int32Array(0), huntAt = -1e9;
+const hunt: Vec2 = { x: 0, y: 0 };
+
+/** The next tile centre on a shortest walk from the player toward (x, y), in `hunt`. False if unreachable. */
+function pathToward(s: SimState, x: number, y: number): boolean {
+  const f = s.floor, w = f.w, n = w * f.h, solid = f.solid, p = s.player;
+  if (hdist.length < n) { hdist = new Int32Array(n); hqueue = new Int32Array(n); huntAt = -1e9; }
+  if (s.tick - huntAt >= 30 || s.tick < huntAt) {
+    huntAt = s.tick;
+    hdist.fill(-1, 0, n);
+    const g = Math.floor(y) * w + Math.floor(x);
+    if (g < 0 || g >= n) return false;
+    let qh = 0, qt = 0;
+    hdist[g] = 0; hqueue[qt++] = g;
+    while (qh < qt) {
+      const c = hqueue[qh++]!, d = hdist[c]! + 1, cx = c % w;
+      if (cx > 0 && hdist[c - 1] === -1 && !solid[c - 1]) { hdist[c - 1] = d; hqueue[qt++] = c - 1; }
+      if (cx < w - 1 && hdist[c + 1] === -1 && !solid[c + 1]) { hdist[c + 1] = d; hqueue[qt++] = c + 1; }
+      if (c >= w && hdist[c - w] === -1 && !solid[c - w]) { hdist[c - w] = d; hqueue[qt++] = c - w; }
+      if (c + w < n && hdist[c + w] === -1 && !solid[c + w]) { hdist[c + w] = d; hqueue[qt++] = c + w; }
+    }
+  }
+  let c = Math.floor(p.y) * w + Math.floor(p.x);
+  if (c < 0 || c >= n || hdist[c]! < 0) return false;
+  // two steps down the field
+  for (let k = 0; k < 2 && hdist[c]! > 0; k++) {
+    const d = hdist[c]!, cx = c % w;
+    if (cx > 0 && hdist[c - 1] === d - 1) c = c - 1;
+    else if (cx < w - 1 && hdist[c + 1] === d - 1) c = c + 1;
+    else if (c >= w && hdist[c - w] === d - 1) c = c - w;
+    else if (c + w < n && hdist[c + w] === d - 1) c = c + w;
+  }
+  hunt.x = (c % w) + 0.5; hunt.y = Math.floor(c / w) + 0.5;
+  return true;
+}
+
 /** Distance a body of radius r can travel from (x, y) along (dx, dy), up to max. */
 function freeAlong(s: SimState, x: number, y: number, dx: number, dy: number, r: number, max: number): number {
   const f = s.floor, ox = -dy * r, oy = dx * r;
@@ -82,7 +119,8 @@ export function fillBotInput(s: SimState, input: InputState): void {
   blind = target >= 0 || !fighting ? 0 : blind + 1;
   if (target >= 0) {
     input.aimX = en.x[target]!; input.aimY = en.y[target]!;
-    input.fire = true;
+    // a charge gun fires on release: hold to full, let go for a tick
+    input.fire = s.gun.stats.charge <= 0 || s.gun.charge < 1;
     input.firePressed = (s.tick & 3) === 0;
   } else {
     input.fire = false;
@@ -115,8 +153,10 @@ export function fillBotInput(s: SimState, input: InputState): void {
   const cx = room ? room.cx + 0.5 : p.x, cy = room ? room.cy + 0.5 : p.y;
   const toC = Math.hypot(cx - p.x, cy - p.y) || 1;
   // nothing in sight for a while (a body stuck behind cover): go and find it
-  const prey = blind > 90 ? nearestEnemy(s, p.x, p.y, 60) : -1;
-  const hx = prey >= 0 ? en.x[prey]! - p.x : 0, hy = prey >= 0 ? en.y[prey]! - p.y : 0, hd = Math.hypot(hx, hy) || 1;
+  const prey = blind > 90 ? nearestEnemy(s, p.x, p.y, 200) : -1;
+  let hx = 0, hy = 0;
+  if (prey >= 0 && pathToward(s, en.x[prey]!, en.y[prey]!)) { hx = hunt.x - p.x; hy = hunt.y - p.y; }
+  const hd = Math.hypot(hx, hy) || 1;
   let best = -1, bestScore = -1e9;
   for (let k = 0; k < DIRS; k++) {
     const dx = DX[k]!, dy = DY[k]!;
@@ -127,7 +167,7 @@ export function fillBotInput(s: SimState, input: InputState): void {
     let score = -danger(s, x, y, n) * 3;
     score += Math.min(free, ROOMY) * 0.6;                         // open ground ahead
     score += ((cx - p.x) * dx + (cy - p.y) * dy) / toC * 0.5;      // drift toward the middle of the room: no corners
-    if (prey >= 0) score += ((hx * dx + hy * dy) / hd) * 2;
+    if (hx !== 0 || hy !== 0) score += ((hx * dx + hy * dy) / hd) * 2;
     if (lastDir >= 0) score += (DX[lastDir]! * dx + DY[lastDir]! * dy) * 0.4; // keep going: no jitter
     if (score > bestScore) { bestScore = score; best = k; }
   }

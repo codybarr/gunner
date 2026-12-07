@@ -31,6 +31,7 @@ export const gun = {
   scatterPellets: 5, scatterFan: 0.6, scatterDmg: 0.4, scatterRange: 0.5,
   longboreSpeed: 1.4, longboreRange: 1.4, longboreInterval: 1.25,
   twinGap: 0.22,
+  /** Hookbore's teardrop: range × this; it reaches 0.4 × that along the aim, 0.12 × to each side */ hookboreRange: 1.3,
   fanHammerInterval: 0.5, fanHammerDmg: 0.85, fanOpenRate: 0.15, fanOpenMax: 0.35,
   threeTapInterval: 2.6, threeTapGap: 0.06,
   slowHandCharge: 1.2, slowHandMult: 4, slowHandTap: 0.5, slowHandSize: 1.8, slowHandPierce: 2,

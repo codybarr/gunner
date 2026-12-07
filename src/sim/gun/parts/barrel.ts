@@ -1,6 +1,7 @@
 // Barrel: what shape does a shot take as it leaves?
 import { BF, BulletLook, type Part } from "../../../core/types";
 import { config } from "../../../config";
+import { HOOK_ALPHA } from "../bullets";
 import { gunX } from "../extra";
 
 const cg = config.gun;
@@ -32,7 +33,15 @@ export const BARRELS: readonly Part[] = [
     id: "hookbore", name: "Hookbore", slot: "barrel", rarity: "tooled", tags: ["pierce"],
     does: "Bullets fly a wide curve and come back, hitting on the way out and on the way home.",
     cost: "Nothing flies straight any more.",
-    stats(g) { g.flags |= BF.Return; g.pierce += 1; g.range *= 0.9; },
+    stats(g) { g.flags |= BF.Return; g.pierce += 1; g.range *= cg.hookboreRange; },
+    hooks: {
+      // the teardrop turns one way (gen 0 left): leave HOOK_ALPHA the other side of the aim, so it closes on the aim line
+      onBullet(c, b) {
+        const bl = c.s.bullets, vx = bl.vx[b]!, vy = bl.vy[b]!, a = bl.gen[b]! & 1 ? HOOK_ALPHA : -HOOK_ALPHA;
+        const cs = Math.cos(a), sn = Math.sin(a);
+        bl.vx[b] = vx * cs - vy * sn; bl.vy[b] = vx * sn + vy * cs;
+      },
+    },
   },
   {
     id: "organ-pipes", name: "Organ Pipes", slot: "barrel", rarity: "signed", tags: ["multi", "auto"],

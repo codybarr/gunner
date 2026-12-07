@@ -261,14 +261,19 @@ describe("barrel", () => {
     s.player.x = 24; s.player.y = 16; aim(s, 34, 16);
     click(s);
     const b = s.bullets;
-    let turnedBack = false, minEnd = 99;
-    for (let t = 0; t < 80 && liveBullets(s) > 0; t++) {
+    let turnedBack = false, minEnd = 99, farX = 0, farOff = 99;
+    for (let t = 0; t < 120 && liveBullets(s) > 0; t++) {
       if (b.vx[0]! < 0) turnedBack = true;
       minEnd = Math.hypot(b.x[0]! - 24, b.y[0]! - 16);
+      if (b.x[0]! - 24 > farX) { farX = b.x[0]! - 24; farOff = Math.abs(b.y[0]! - 16); }
       tick(s);
     }
     expect(turnedBack).toBe(true);
     expect(minEnd).toBeLessThan(2.5);
+    // the far point of the teardrop lies on the aim, 0.4 × range out
+    const reach = base.range * cg.hookboreRange * 0.4;
+    expect(farX).toBeGreaterThan(reach * 0.9);
+    expect(farOff).toBeLessThan(0.8);
   });
 
   test("Organ Pipes adds a barrel per unbroken shot, and a pause resets it", () => {

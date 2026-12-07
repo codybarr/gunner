@@ -121,6 +121,22 @@ function genCross(r: RoomGrid, rng: Rng): void {
   if (rng.chance(0.4)) rect(r, (r.w >> 1) - 1, (r.h >> 1) - 1, 2, 2, 1);   // a post in the middle
 }
 
+/**
+ * Fill every floor tile that no fully open 2×2 block covers: no 1-wide channels or diagonal pinches that a body of
+ * radius ≥ 0.5 (Cinderpot, Ramhorn) can't get through, so nothing gets stuck out of reach and out of sight.
+ */
+function openTwoByTwo(r: RoomGrid): void {
+  const { w, h, g } = r;
+  const keep = new Uint8Array(w * h);
+  for (let y = 0; y < h - 1; y++)
+    for (let x = 0; x < w - 1; x++) {
+      const i = y * w + x;
+      if (g[i] || g[i + 1] || g[i + w] || g[i + w + 1]) continue;
+      keep[i] = 1; keep[i + 1] = 1; keep[i + w] = 1; keep[i + w + 1] = 1;
+    }
+  for (let i = 0; i < w * h; i++) if (!g[i] && !keep[i]) g[i] = 1;
+}
+
 /** Label 4-connected floor regions in `lab` (0 = solid). Returns the label of the largest region and writes its size to out[0]. */
 function largestRegion(r: RoomGrid, lab: Int32Array, queue: Int32Array, out: Int32Array): number {
   const { w, h, g } = r;
@@ -175,7 +191,7 @@ export function buildRoom(r: RoomGrid, gen: number, doors: readonly LocalDoor[],
   const { w, h, g } = r;
   switch (gen) {
     case GEN.Pillars: genPillars(r, rng); break;
-    case GEN.Cave: genCave(r, rng); break;
+    case GEN.Cave: genCave(r, rng); openTwoByTwo(r); break;
     case GEN.Ring: if (!genRing(r, rng)) genOpen(r, rng); break;
     case GEN.Cross: genCross(r, rng); break;
     default: genOpen(r, rng);

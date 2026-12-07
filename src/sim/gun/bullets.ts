@@ -241,6 +241,9 @@ function steerHoming(s: SimState, i: number, dt: number): void {
 }
 
 /** Move every bullet; walls; bodies; flag behaviours; range. */
+/** Hookbore: the angle off the aim a returning bullet leaves at, so its teardrop closes on the aim line (solved numerically). */
+export const HOOK_ALPHA = 0.604;
+
 export function updateBullets(s: SimState, dt: number): void {
   const b = s.bullets, en = s.enemies, f = s.floor, p = s.player, st = s.gun.stats;
   // bullets spawned during this pass (children, shards) are moved from the next tick
@@ -274,8 +277,10 @@ export function updateBullets(s: SimState, dt: number): void {
     }
     if (fl & BF.Homing) steerHoming(s, i, dt);
     if (fl & BF.Return) {
-      // a loop: turn at the rate that brings it home at the end of its range
-      const w = (2 * Math.PI * st.bulletSpeed) / st.range * (b.gen[i]! & 1 ? -1 : 1);
+      // a teardrop: nearly straight out, a hard turn at the far end, nearly straight home. The turn rate goes as
+      // sin²(πu) over the bullet's life u ∈ [0, 1] and totals π + 2·HOOK_ALPHA (it leaves HOOK_ALPHA off the aim)
+      const total = b.age[i]! + Math.max(0, b.life[i]!), u = total > 0 ? b.age[i]! / total : 0, sq = Math.sin(Math.PI * u);
+      const w = ((Math.PI + 2 * HOOK_ALPHA) / Math.max(1e-3, total)) * 2 * sq * sq * (b.gen[i]! & 1 ? -1 : 1);
       const c = Math.cos(w * dt), sn = Math.sin(w * dt), vx = b.vx[i]!, vy = b.vy[i]!;
       b.vx[i] = vx * c - vy * sn; b.vy[i] = vx * sn + vy * c;
       const half = st.range / st.bulletSpeed / 2;
