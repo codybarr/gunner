@@ -93,6 +93,14 @@ export function fillBotInput(s: SimState, input: InputState): void {
     lastDir = -1;
     nextGoal(s, goal);
     let tx = goal.x, ty = goal.y;
+    // sweep up brass and pips in sight first
+    const pk = s.pickups;
+    let pd = 12;
+    for (let i = 0; i < pk.n; i++) {
+      if (pk.dead[i]) continue;
+      const d = Math.hypot(pk.x[i]! - p.x, pk.y[i]! - p.y);
+      if (d < pd && !castTiles(f, p.x, p.y, pk.x[i]!, pk.y[i]!, hit)) { pd = d; tx = pk.x[i]!; ty = pk.y[i]!; }
+    }
     const sx = Math.floor(f.stairX) + 0.5, sy = Math.floor(f.stairY) + 0.5;
     if (f.stairOpen && Math.hypot(sx - p.x, sy - p.y) < 2.5) { tx = sx; ty = sy; }
     const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);

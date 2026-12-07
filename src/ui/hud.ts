@@ -138,7 +138,7 @@ export function createHud(): Hud {
       if (run.depth !== lDepth || next !== lNext || every !== lEvery) {
         lDepth = run.depth; lNext = next; lEvery = every;
         floor.innerHTML = proofNext
-          ? `Floor ${run.depth} · <b>next bench is a proof</b>`
+          ? `Floor ${run.depth} ·&nbsp;<b>next bench is a proof</b>`
           : `Floor ${run.depth} · bench ${next} of ${every} to proof`;
         floor.classList.toggle("proof-next", proofNext);
       }

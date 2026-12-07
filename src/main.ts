@@ -24,6 +24,12 @@ if (proofEvery !== null && Number(proofEvery) > 0) config.meta.proofEvery = Numb
 
 const game = createGame({ store: localStore(), seed: SEED ?? 1 });
 const s = game.s;
+// with ?seed=n the climbs are seeded n, n+1, n+2... (the UI's Climb passes no seed)
+if (SEED !== undefined) {
+  const startRun = game.startRun.bind(game);
+  let next = SEED;
+  game.startRun = (seed) => startRun(seed ?? next++);
+}
 s.god = flag("god") || STRESS;
 
 const gameCanvas = document.getElementById("game") as HTMLCanvasElement;
@@ -77,7 +83,7 @@ function readInput(): void {
   edgeFire = edgeRelease = edgeReload = edgeDash = edgeInteract = false;
 }
 
-if (flag("autostart") || STRESS) game.startRun(SEED);
+if (flag("autostart") || STRESS) game.startRun();
 if (STRESS) fillStress(s);
 
 // ---- stats for scripts (window.__game), at 4 Hz
