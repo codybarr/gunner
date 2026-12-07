@@ -21,7 +21,7 @@ bun run bench               # alone on the machine
 | Flag | Does |
 | --- | --- |
 | `autostart=1` | Skip the smithy and start a run. |
-| `seed=<n>` | Run seed. |
+| `seed=<n>` | Run seed; later climbs in the same tab are n+1, n+2… |
 | `bot=1` | `src/dev/bot.ts` plays. |
 | `scene=stress` | 300 enemies, 600 bullets (`src/dev/stress.ts`); god mode. |
 | `debug=1` | The Canvas2D debug view over the game. |
@@ -33,9 +33,27 @@ bun run bench               # alone on the machine
 
 ## Budgets
 
-| | Budget | Measured |
-| --- | --- | --- |
-| Whole frame | ≤ 16.7 ms median | (integration) |
-| Simulation | ≤ 4 ms | (integration) |
-| Render (GPU) | ≤ 4 ms | (integration) |
-| Draw calls | ≤ 16 | (integration) |
+Measured 2026-12-06 at integration, headless Chromium (ANGLE on an RTX 5070), 1440×900 at DPR 2, `bun run bench`
+alone on the machine. *Stress*: `?scene=stress` (300 enemies, 600 bullets, 1,024 particles, 256 splats, ~2,970
+instances). *Play*: `?autostart=1&bot=1&seed=7&god=1` for 60 s with Scattermouth + Fan Hammer + Drum + Seedshot +
+Ricochet Crown + Second Hand (`--give`; Seedshot and Galvanic share the round slot, a Galvanic + Bell Charm run
+measured the same).
+
+| | Budget | Stress | Play (60 s) |
+| --- | --- | --- | --- |
+| Whole frame (rAF median / p95) | ≤ 16.7 ms median | 16.70 / 16.70 ms | 16.70 / 16.70 ms |
+| Worst frame after the first second | ≤ 33 ms | 16.8 ms | 16.8 ms (0 over 33) |
+| Simulation (JS) | ≤ 4 ms | 0.31 ms median, 0.43 worst | 0.03 ms median, 0.09 worst |
+| Render (CPU submit + GPU, forced readback) | ≤ 4 ms | 0.19 ms | 0.06 ms |
+| Draw calls | ≤ 16 | 6 | 6 at most |
+| JS heap over 30 s | flat or slow saw-tooth (< 1 MB/s) | +0.08 MB/s, saw-tooth 8–12 MB | +0.12 MB/s, saw-tooth 8–15 MB |
+
+The frame is vsync-bound: every budget has more than 10× headroom on this machine. Floor 1 peaks at about 16 bodies,
+so the stress scene is the real test of the horde.
+
+```sh
+bun run bench -- --url "http://localhost:3001/?scene=stress&nogui=1" --seconds 30
+bun run bench -- --url "http://localhost:3001/?autostart=1&bot=1&seed=7&god=1&nogui=1" --seconds 60 \
+  --give scattermouth,fan-hammer,seedshot,drum,ricochet-crown,second-hand
+bun run e2e -- --url http://localhost:3001 --out shots/e2e      # the browser end-to-end journey
+```
