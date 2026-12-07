@@ -30,5 +30,8 @@ export const render = {
   /** walk-cycle frames per second */ walkFps: 7,
   /** ink droplets per kill */ inkBurst: 7,
   casings: true,
+  /** hit-stop: seconds of slowed time on a hurt, on a kill by a bell shot or a blast; time scale while it lasts; least gap between two */
+  hitStopHurt: 0.09, hitStopKill: 0.05, hitStopScale: 0.1, hitStopGap: 0.35,
+  /** a blast must kill this many at once to hit-stop (a blast-every-shot gun would stutter) */ hitStopBlastKills: 3,
   palette: ashpits,
 };

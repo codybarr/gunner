@@ -32,6 +32,7 @@ function addFolder(gui: GUI, obj: Obj, name: string): void {
   for (const k of Object.keys(obj)) {
     const v = obj[k];
     if (typeof v === "number" || typeof v === "boolean") folder.add(obj, k).onChange(saveTuning);
+    else if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) folder.addColor(obj, k).onChange(saveTuning);
     else if (v && typeof v === "object") {
       const label = typeof (v as Obj).name === "string" ? `${k}: ${(v as Obj).name}` : k;
       addFolder(folder, v as Obj, label);

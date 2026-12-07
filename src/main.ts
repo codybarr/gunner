@@ -1,6 +1,6 @@
 // Browser entry: canvas, input, loop, renderer, UI, tuning.
 import { clearEdges } from "./core/input";
-import type { Vec2 } from "./core/types";
+import { BF, Ev, Team, type Vec2 } from "./core/types";
 import { config } from "./config";
 import { fillBotInput } from "./dev/bot";
 import { fillStress } from "./dev/stress";
@@ -85,6 +85,34 @@ const stats = { fps: 0, frameMs: 0, simMs: 0, enemies: 0, bullets: 0, calls: 0 }
 (window as unknown as { __game: unknown }).__game = { game, renderer, config, stats };
 let statT = 0, statFrames = 0, statSim = 0;
 
+// ---- pause while the tab is hidden; no catch-up burst on return
+let hidden = document.hidden;
+document.addEventListener("visibilitychange", () => {
+  hidden = document.hidden;
+  keys.clear(); fireHeld = false;
+  last = performance.now();
+  acc = 0;
+});
+
+// ---- hit-stop: a few frames of slowed time on a hurt, or a kill by a bell shot or a blast
+let stopT = 0, stopGap = 0;
+function hitStop(): void {
+  const q = s.events, b = s.bullets, r = config.render;
+  let want = 0, kills = 0, blast = false;
+  for (let i = 0; i < q.n; i++) {
+    const t = q.type[i];
+    if (t === Ev.PlayerHurt) want = Math.max(want, r.hitStopHurt);
+    else if (t === Ev.EnemyDie) kills++;
+    else if (t === Ev.Blast && q.b[i] !== Team.HurtsPlayer) blast = true;
+  }
+  if (kills > 0 && want === 0) {
+    let bell = blast && kills >= config.render.hitStopBlastKills;
+    for (let i = 0; i < b.n && !bell; i++) if (b.flags[i]! & BF.Bell) bell = true;
+    if (bell) want = r.hitStopKill;
+  }
+  if (want > 0 && stopGap <= 0) { stopT = want; stopGap = r.hitStopGap; }
+}
+
 // ---- the frame
 const DT = 1 / 60;
 let acc = 0;
@@ -92,7 +120,10 @@ let last = performance.now();
 function frame(now: number): void {
   const dtReal = Math.min(0.1, (now - last) / 1000);
   last = now;
-  acc += dtReal;
+  if (hidden) { requestAnimationFrame(frame); return; }
+  acc += stopT > 0 ? dtReal * config.render.hitStopScale : dtReal;
+  if (stopT > 0) stopT -= dtReal;
+  if (stopGap > 0) stopGap -= dtReal;
   s.events.n = 0; // presentation events live for one frame
   readInput();
   const t0 = performance.now();
@@ -104,6 +135,7 @@ function frame(now: number): void {
     steps++;
   }
   if (acc > DT) acc = DT;
+  if (steps > 0) hitStop();
   if (STRESS) fillStress(s);
   statSim += performance.now() - t0;
   renderer.draw(s, acc / DT, dtReal);
