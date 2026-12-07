@@ -15,6 +15,7 @@ import { updateZones } from "../src/sim/enemies/zones";
 import { refreshSolid } from "../src/sim/floor/tiles";
 import { childrenOfShot, childrenOfShotId, lastShotId, updateBullets, XF_TWICE } from "../src/sim/gun/bullets";
 import { gunX } from "../src/sim/gun/extra";
+import { runOnRoomClear } from "../src/sim/gun/hooks";
 import { buildGun, installPart, newGun, partMem, updateGun } from "../src/sim/gun/gun";
 import { HALLMARKS, PART_BY_ID, PARTS, SPIKE_PARTS } from "../src/sim/gun/parts";
 import { updatePickups } from "../src/sim/pickups";
@@ -717,9 +718,7 @@ describe("grip", () => {
     damagePlayer(s, 1, 0, 16);
     expect(s.player.hp).toBe(s.player.maxHp);
     expect(s.player.armour).toBe(0);
-    const room = s.floor.rooms[0]!;
-    room.state = "active"; tick(s);
-    room.state = "clear"; tick(s);
+    runOnRoomClear(s); // rooms.ts clearRoom calls it (tests/e2e.test.ts checks the real flow)
     expect(s.player.armour).toBe(1);
   });
 

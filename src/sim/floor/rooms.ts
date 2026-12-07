@@ -4,6 +4,7 @@ import { Ev, PickupKind, type Room, type SimState } from "../../core/types";
 import { config } from "../../config";
 import { aliveCount } from "../enemies/api";
 import { spawnWave } from "../enemies/spawner";
+import { runOnRoomClear } from "../gun/hooks";
 import { spawnPickup } from "../pickups";
 import { refreshSolid, roomAt } from "./tiles";
 
@@ -51,6 +52,7 @@ function clearRoom(s: SimState, room: Room): void {
   gapT = 0;
   setDoors(s, room, true);
   emit(s.events, Ev.RoomClear, room.cx + 0.5, room.cy + 0.5, room.id);
+  runOnRoomClear(s);
   if (room.kind === "side") {
     // the brass cache, and a pip for taking the risk
     for (let i = 0; i < c.cachePickups; i++) spawnPickup(s, PickupKind.Brass, room.cx + 0.5, room.cy + 0.5, c.cacheValue);

@@ -6,11 +6,14 @@ import { rollOffers } from "./meta/offers";
 import { loadMeta, saveMeta } from "./meta/save";
 import { canFit, fit as smithFit, stamp } from "./meta/smith";
 import { damageEnemy } from "./sim/enemies/api";
+import { clearHeld, heldOf } from "./sim/enemies/held";
 import { generateFloor } from "./sim/floor/gen";
 import { refreshSolid } from "./sim/floor/tiles";
 import { buildGun, installPart, newGun } from "./sim/gun/gun";
 import { PART_BY_ID } from "./sim/gun/parts";
+import { resetPlayerState } from "./sim/player";
 import { createSimState, resetForRun } from "./sim/state";
+import { resetStatus } from "./sim/status";
 import { step as stepSim } from "./sim/step";
 
 export interface GameOptions {
@@ -48,6 +51,16 @@ export function createGame(opts: GameOptions): Game {
     emit(s.events, Ev.Bench, 0, 0, run.benches, run.proof ? 1 : 0);
   }
 
+  /** A new floor: the map, and every piece of per-floor module state. */
+  function enterFloor(depth: number): void {
+    generateFloor(s, depth);
+    clearHeld(heldOf(s));
+    resetStatus();
+    resetPlayerState();
+    s.player.safe = 0;
+    s.player.dashCd = 0;
+  }
+
   function nextFloor(): void {
     const run = s.run;
     for (const o of run.offers) if (!run.declined.includes(o.part.id)) run.declined.push(o.part.id);
@@ -55,7 +68,7 @@ export function createGame(opts: GameOptions): Game {
     run.proof = false;
     run.depth++;
     run.phase = "play";
-    generateFloor(s, run.depth);
+    enterFloor(run.depth);
     emit(s.events, Ev.FloorStart, 0, 0, run.depth);
   }
 
@@ -87,7 +100,7 @@ export function createGame(opts: GameOptions): Game {
       s.player.hp = s.player.maxHp;
       s.player.armour = s.gun.stats.armour;
       s.run.depth = 1;
-      generateFloor(s, 1);
+      enterFloor(1);
       game.screen = "run";
       emit(s.events, Ev.FloorStart, 0, 0, 1);
     },

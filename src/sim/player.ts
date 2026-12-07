@@ -5,22 +5,18 @@ import { config } from "../config";
 import { queryEnemies } from "./enemies/api";
 import { moveCircle, roomAt } from "./floor/tiles";
 import { gunX } from "./gun/extra";
-import { runOnDash, runOnDashHit, runOnHurt, runOnRoomClear } from "./gun/hooks";
+import { runOnDash, runOnDashHit, runOnHurt } from "./gun/hooks";
 
 const pos = { x: 0, y: 0 };
 const touching = new Int32Array(32);
 /** uids of enemies already struck by this dash */
 const dashHit = new Uint32Array(32);
 let dashHitN = 0;
-/** the room the player was fighting in (onRoomClear fires when it turns clear) */
-let fightRoom = -1;
-let lastTiles: Uint8Array | null = null;
 
 /** Move, dash, collide with tiles. */
 export function updatePlayer(s: SimState, dt: number): void {
   const p = s.player, input = s.input, cp = config.player, gun = s.gun, st = gun.stats, x = gunX(gun);
   if (p.hp <= 0) return;
-  if (s.floor.tiles !== lastTiles) { lastTiles = s.floor.tiles; resetPlayerState(); }
   let mx = input.moveX, my = input.moveY;
   const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
@@ -64,7 +60,6 @@ export function updatePlayer(s: SimState, dt: number): void {
   if (dashing && gun.hooks.onDashHit.length > 0) dashStrikes(s);
 
   p.room = roomAt(s.floor, p.x, p.y);
-  watchRoom(s);
 }
 
 /** Enemies the dash passes through, once each per dash. */
@@ -80,16 +75,6 @@ function dashStrikes(s: SimState): void {
     if (seen || dashHitN >= dashHit.length) continue;
     dashHit[dashHitN++] = uid;
     runOnDashHit(s, e);
-  }
-}
-
-function watchRoom(s: SimState): void {
-  const rooms = s.floor.rooms, p = s.player;
-  if (p.room >= 0 && rooms[p.room]?.state === "active") fightRoom = p.room;
-  if (fightRoom >= 0) {
-    const r = rooms[fightRoom];
-    if (!r) fightRoom = -1;
-    else if (r.state === "clear") { fightRoom = -1; runOnRoomClear(s); }
   }
 }
 
@@ -114,5 +99,4 @@ export function damagePlayer(s: SimState, pips: number, fromX: number, fromY: nu
 /** Forget per-floor state (a new floor). */
 export function resetPlayerState(): void {
   dashHitN = 0;
-  fightRoom = -1;
 }
