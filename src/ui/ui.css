@@ -1,0 +1,7 @@
+/* STUB (E) */
+#ui { position: fixed; inset: 0; pointer-events: none; font: 14px Georgia, serif; color: #eee; }
+#ui .hud { position: absolute; left: 12px; top: 10px; white-space: pre; text-shadow: 1px 1px 0 #000; }
+#ui .panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 6px; pointer-events: auto; max-width: 640px; }
+#ui .panel:empty { display: none; }
+#ui .panel h2 { margin: 0 0 6px; font-size: 18px; }
+#ui button { font: inherit; padding: 6px 10px; text-align: left; cursor: pointer; }

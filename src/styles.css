@@ -1,0 +1,5 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #101216; }
+canvas { position: fixed; inset: 0; display: block; }
+#game { cursor: crosshair; }
+#debug { pointer-events: none; display: none; }
+#debug.on { display: block; }

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brass &amp; Soot — spike</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <link rel="stylesheet" href="./src/ui/ui.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <canvas id="debug"></canvas>   <!-- debugDraw.ts; hidden unless ?debug=1 or the renderer is the stub -->
+    <div id="ui"></div>            <!-- src/ui builds everything inside this -->
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
