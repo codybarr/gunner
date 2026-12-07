@@ -22,6 +22,14 @@ export function resetFloorState(): void {
   gapT = 0;
 }
 
+/**
+ * The cache room of a floor of `n` rooms: the last horde room before the stair (the stair itself on a two-room floor).
+ * Floors are a single path with no side rooms, so the side room's brass cache and life pip pay out here instead.
+ */
+export function cacheRoomId(n: number): number {
+  return n >= 3 ? n - 2 : n - 1;
+}
+
 /** The room fighting now, or -1 (for tests and the UI). */
 export function activeRoom(): number {
   return active;
@@ -53,10 +61,10 @@ function clearRoom(s: SimState, room: Room): void {
   setDoors(s, room, true);
   emit(s.events, Ev.RoomClear, room.cx + 0.5, room.cy + 0.5, room.id);
   runOnRoomClear(s);
-  if (room.kind === "side") {
-    // the brass cache, and a pip for taking the risk
+  if (room.id === cacheRoomId(f.rooms.length)) {
+    // the brass cache, and a pip before the last fight
     for (let i = 0; i < c.cachePickups; i++) spawnPickup(s, PickupKind.Brass, room.cx + 0.5, room.cy + 0.5, c.cacheValue);
-    if (c.sidePip > 0) spawnPickup(s, PickupKind.Pip, room.cx + 0.5, room.cy + 0.5, c.sidePip);
+    if (c.cachePip > 0) spawnPickup(s, PickupKind.Pip, room.cx + 0.5, room.cy + 0.5, c.cachePip);
   }
   if (room.kind === "stair" && !f.stairOpen) {
     f.stairOpen = true;

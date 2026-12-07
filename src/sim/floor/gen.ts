@@ -1,63 +1,38 @@
-// generateFloor: a graph of big rooms on a coarse grid (design.md, "Procedural floors").
-// 1. A random walk (self-avoiding, with backtracking) over the grid lays the main path from start to stair.
-// 2. One or two side rooms branch off it.
-// 3. Each cell gets a room rectangle, then a generator (open, pillars, cave, ring, cross) fills its interior.
-// 4. Neighbouring rooms are joined by a short 3-wide corridor with a door in each room's wall.
+// generateFloor: one chain of big rooms from start to stair (design.md, "Procedural floors": a single path, never a maze).
+// 1. The path climbs: each next room sits either above the last or onward (one horizontal side per floor), never back,
+//    so the floor reads as one way. No side rooms, branches, dead ends or loops.
+// 2. Rooms are laid one after another with a short straight corridor (gapMin..gapMax tiles) between each pair. Every room
+//    keeps its top and bottom edges no lower, and its left and right edges no farther back, than the room before; that
+//    alone keeps any two rooms (and their corridors) apart.
+// 3. A generator (open, pillars, cave arena, ring, cross) fills each interior: one open blob, obstacles as cover.
+// 4. One door in each room's wall per link: the start and stair have one, every other room two.
 // 5. Stair, vents, start. Runs once per floor, never per frame, so it may allocate.
 import { clearPool } from "../../core/pools";
-import { Tile, type Door, type Floor, type Rng, type Room, type RoomKind, type SimState, type Vec2 } from "../../core/types";
+import { Tile, type Door, type Rng, type Room, type RoomKind, type SimState, type Vec2 } from "../../core/types";
 import { config } from "../../config";
 import { buildRoom, GEN, type LocalDoor, type RoomGrid } from "./roomgen";
 import { refreshSolid } from "./tiles";
-import { resetFloorState } from "./rooms";
+import { cacheRoomId, resetFloorState } from "./rooms";
 
-/** Every room covers this many tiles either side of its cell's middle, so neighbours always overlap for a doorway. */
-const BAND = 5;
 const MAX_W = 192, MAX_H = 160;
+/** A door keeps this many tiles of wall between it and each corner of the wall two rooms share. */
+const CORNER = 2;
 
-/** What the generator decided for each room, beyond the Room contract (for tests and the ASCII dump). */
+export interface Corridor { x: number; y: number; w: number; h: number; horiz: boolean }
+
+/** What the generator decided, beyond the Room contract (for tests and the ASCII dump). */
 export interface FloorPlan {
-  gridW: number; gridH: number;
-  cells: number[];          // grid cell of each room, by room id
+  /** 1: the path runs rightward as it climbs, -1: leftward */
+  dirX: number;
+  /** the step into each room from the one before: "U" up, "O" onward ("" for the start) */
+  steps: string[];
   gens: number[];           // generator of each room, by room id
-  /** connections as pairs of room ids, with the two Floor.doors indices of each (door in a's wall, door in b's wall) */
+  /** links between consecutive rooms (b = a + 1), with the two Floor.doors indices (door in a's wall, door in b's wall) */
   links: { a: number; b: number; da: number; db: number }[];
+  /** the floor between each linked pair, by link (doors excluded) */
+  corridors: Corridor[];
 }
-export let lastPlan: FloorPlan = { gridW: 0, gridH: 0, cells: [], gens: [], links: [] };
-
-function shuffle4(rng: Rng, a: number[]): void {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = rng.int(i + 1);
-    const t = a[i]!; a[i] = a[j]!; a[j] = t;
-  }
-}
-
-function neighbours(c: number, gw: number, gh: number, out: number[]): void {
-  out.length = 0;
-  const x = c % gw, y = (c - x) / gw;
-  if (x > 0) out.push(c - 1);
-  if (x < gw - 1) out.push(c + 1);
-  if (y > 0) out.push(c - gw);
-  if (y < gh - 1) out.push(c + gw);
-}
-
-/** A self-avoiding random walk of `len` cells (depth-first with backtracking, so it always succeeds on a big enough grid). */
-function walkPath(rng: Rng, gw: number, gh: number, len: number): number[] {
-  const used = new Uint8Array(gw * gh);
-  const path: number[] = [];
-  const dfs = (c: number): boolean => {
-    path.push(c); used[c] = 1;
-    if (path.length === len) return true;
-    const nb: number[] = [];
-    neighbours(c, gw, gh, nb);
-    shuffle4(rng, nb);
-    for (const n of nb) if (!used[n] && dfs(n)) return true;
-    path.pop(); used[c] = 0;
-    return false;
-  };
-  for (let tries = 0; tries < 64; tries++) if (dfs(rng.int(gw * gh))) return path;
-  throw new Error(`no path of ${len} on a ${gw}×${gh} grid`);
-}
+export let lastPlan: FloorPlan = { dirX: 1, steps: [], gens: [], links: [], corridors: [] };
 
 function randInt(rng: Rng, lo: number, hi: number): number {
   return hi <= lo ? lo : lo + rng.int(hi - lo + 1);
@@ -71,19 +46,69 @@ function pickGen(rng: Rng): number {
   return i < 0 ? GEN.Open : i;
 }
 
-/**
- * An offset for a room `size` long in a cell `usable` long. The interior always covers the cell's middle band (so every
- * neighbour overlaps it for a doorway); within that, the room is pushed to `side` (-1 low end, 1 high end, 0 random).
- */
-function place(rng: Rng, usable: number, size: number, side: number): number {
-  const mid = usable >> 1;
-  const lo = Math.max(0, mid + BAND + 1 - size), hi = Math.min(usable - size, mid - BAND - 1);
-  return side < 0 ? lo : side > 0 ? hi : randInt(rng, lo, hi);
+interface Rect { x: number; y: number; w: number; h: number }
+
+/** The headings of the path: one per room after the start, "U" (up) or "O" (onward), at most stepsMax of each. */
+function pickSteps(rng: Rng, n: number): string[] {
+  const c = config.floor, most = Math.max(Math.ceil(n / 2), c.stepsMax);
+  const steps: string[] = [""];
+  let ups = 0, ons = 0, last = rng.chance(0.5) ? "U" : "O";
+  for (let i = 0; i < n; i++) {
+    let st = i === 0 ? last : rng.chance(c.turnChance) ? (last === "U" ? "O" : "U") : last;
+    if (st === "U" && ups >= most) st = "O";
+    if (st === "O" && ons >= most) st = "U";
+    if (st === "U") ups++; else ons++;
+    steps.push(st);
+    last = st;
+  }
+  return steps;
 }
 
-/** -1 if the mask links only on the `neg` side, 1 if only on the `pos` side, else 0. */
-function lean(m: number, neg: number, pos: number): number {
-  return m & neg && !(m & pos) ? -1 : m & pos && !(m & neg) ? 1 : 0;
+/**
+ * Lay the rooms out rightward and upward (y grows downward, so "up" is smaller y). Each room's top and bottom edges are
+ * no lower, and its left and right edges no farther left, than the room before, and every step crosses a gap. So the
+ * first step after a room clears it on one axis, no edge ever moves back, and no later room or corridor can reach it.
+ * Returns the rectangles and corridors in a box from (0, 0), or null if it came out too big.
+ */
+function layout(rng: Rng, steps: string[], kinds: RoomKind[]): { rects: Rect[]; corrs: Corridor[]; W: number; H: number } | null {
+  const c = config.floor, dw = c.doorWidth, need = dw + 2 * CORNER;
+  const rects: Rect[] = [];
+  const corrs: Corridor[] = [];
+  for (let i = 0; i < steps.length; i++) {
+    let w = randInt(rng, c.roomMinW, c.roomMaxW), h = randInt(rng, c.roomMinH, c.roomMaxH);
+    if (kinds[i] === "stair") { w = Math.max(w, randInt(rng, c.roomMinW, c.roomMaxW)); h = Math.max(h, randInt(rng, c.roomMinH, c.roomMaxH)); }
+    if (i === 0) { rects.push({ x: 0, y: 0, w, h }); continue; }
+    const p = rects[i - 1]!, gap = randInt(rng, c.gapMin, c.gapMax);
+    let x: number, y: number;
+    if (steps[i] === "O") {
+      // onward (rightward): top and bottom no lower than the last room's, sharing `need` rows of wall
+      x = p.x + p.w + gap;
+      const hi = Math.min(p.y, p.y + p.h - h), lo = Math.min(hi, Math.max(p.y + need - h, p.y - c.drift));
+      y = randInt(rng, lo, hi);
+      const top = Math.max(p.y, y), bot = Math.min(p.y + p.h, y + h);
+      const dy = randInt(rng, top + 1 + CORNER, bot - 1 - CORNER - dw);
+      corrs.push({ x: p.x + p.w, y: dy, w: gap, h: dw, horiz: true });
+    } else {
+      // up: left and right no farther left than the last room's, sharing `need` columns of wall
+      y = p.y - gap - h;
+      const lo = Math.max(p.x, p.x + p.w - w), hi = Math.max(lo, Math.min(p.x + p.w - need, p.x + c.drift));
+      x = randInt(rng, lo, hi);
+      const left = Math.max(p.x, x), right = Math.min(p.x + p.w, x + w);
+      const dx = randInt(rng, left + 1 + CORNER, right - 1 - CORNER - dw);
+      corrs.push({ x: dx, y: y + h, w: dw, h: gap, horiz: false });
+    }
+    rects.push({ x, y, w, h });
+  }
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const r of rects) {
+    minX = Math.min(minX, r.x); minY = Math.min(minY, r.y);
+    maxX = Math.max(maxX, r.x + r.w); maxY = Math.max(maxY, r.y + r.h);
+  }
+  const W = maxX - minX, H = maxY - minY;
+  if (W > MAX_W || H > MAX_H) return null;
+  for (const r of rects) { r.x -= minX; r.y -= minY; }
+  for (const k of corrs) { k.x -= minX; k.y -= minY; }
+  return { rects, corrs, W, H };
 }
 
 /** Fill s.floor for `depth`, clear the pools, put the player at the start. */
@@ -91,123 +116,50 @@ export function generateFloor(s: SimState, depth: number): void {
   const f = s.floor, c = config.floor;
   // a stream per depth: floor d of a seed is the same however the run got there
   const rng = s.rng.floor.fork(`depth-${depth}`);
-  const gw = Math.max(2, c.gridMax), gh = Math.max(2, c.gridMax);
 
-  // 1-2: the graph
-  const pathLen = Math.max(2, Math.min(c.pathMax, gw * gh - 1, Math.floor(c.roomsBase + c.roomsPerFloor * depth)));
-  const path = walkPath(rng, gw, gh, pathLen);
-  const cells = path.slice();
-  const kinds: RoomKind[] = path.map((_, i) => (i === 0 ? "start" : i === pathLen - 1 ? "stair" : "horde"));
-  const pairs: [number, number][] = [];
-  for (let i = 1; i < pathLen; i++) pairs.push([i - 1, i]);
-  let sides = c.sideMin;
-  while (sides < c.sideMax && rng.chance(c.sideChance + c.sideChancePerFloor * depth)) sides++;
-  const nb: number[] = [];
-  for (let k = 0; k < sides; k++) {
-    // prefer branching off a horde room, then the start, then the stair
-    const order: number[] = [];
-    for (let i = 1; i < pathLen - 1; i++) order.push(i);
-    shuffle4(rng, order);
-    order.push(0, pathLen - 1);
-    let placed = false;
-    for (const from of order) {
-      neighbours(cells[from]!, gw, gh, nb);
-      shuffle4(rng, nb);
-      const free = nb.find((n) => !cells.includes(n));
-      if (free === undefined) continue;
-      pairs.push([from, cells.length]);
-      cells.push(free);
-      kinds.push("side");
-      placed = true;
-      break;
-    }
-    if (!placed) break;
+  // 1: the chain
+  const n = Math.max(2, Math.min(c.pathMax, Math.floor(c.roomsBase + c.roomsPerFloor * depth)));
+  const kinds: RoomKind[] = [];
+  for (let i = 0; i < n; i++) kinds.push(i === 0 ? "start" : i === n - 1 ? "stair" : "horde");
+  const dirX = rng.chance(0.5) ? 1 : -1;
+  const steps = pickSteps(rng, n - 1);
+
+  // 2: rectangles and corridors, mirrored for a leftward climb
+  let lay: ReturnType<typeof layout> = null;
+  for (let tries = 0; tries < 64 && !lay; tries++) lay = layout(rng, steps, kinds);
+  if (!lay) throw new Error(`no layout for ${steps.join("")}`);
+  const { rects, corrs: corridors, W, H } = lay;
+  if (dirX < 0) {
+    for (const r of rects) r.x = W - r.x - r.w;
+    for (const k of corridors) k.x = W - k.x - k.w;
   }
 
-  // crop the grid to the cells in use
-  let minX = gw, minY = gh, maxX = 0, maxY = 0;
-  for (const cc of cells) {
-    const x = cc % gw, y = (cc - x) / gw;
-    minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-  }
-  const cols = maxX - minX + 1, rowsN = maxY - minY + 1;
-
-  // 3: rectangles. Sizes first; each grid column is as wide as its widest room plus a gap, each row as tall as its
-  // tallest. Rooms are pushed toward the neighbours they link to, so corridors stay short.
-  const maxW = Math.min(c.roomMaxW, Math.floor(MAX_W / gw) - c.gapMax);
-  const maxH = Math.min(c.roomMaxH, Math.floor(MAX_H / gh) - c.gapMax);
-  const minW = Math.min(c.roomMinW, maxW), minH = Math.min(c.roomMinH, maxH);
-  const gxs = cells.map((cc) => (cc % gw) - minX), gys = cells.map((cc) => Math.floor(cc / gw) - minY);
-  const sizes = cells.map((_, id) => {
-    let w = randInt(rng, minW, maxW), h = randInt(rng, minH, maxH);
-    if (kinds[id] === "stair") { w = Math.max(w, randInt(rng, minW, maxW)); h = Math.max(h, randInt(rng, minH, maxH)); }
-    return { w, h };
-  });
-  const colU = new Array<number>(cols).fill(0), rowU = new Array<number>(rowsN).fill(0);
-  for (let id = 0; id < cells.length; id++) {
-    colU[gxs[id]!] = Math.max(colU[gxs[id]!]!, sizes[id]!.w);
-    rowU[gys[id]!] = Math.max(rowU[gys[id]!]!, sizes[id]!.h);
-  }
-  const colX: number[] = [], rowY: number[] = [];
-  let W = 0, H = 0;
-  for (let i = 0; i < cols; i++) { colX.push(W); W += colU[i]! + randInt(rng, c.gapMin, c.gapMax); }
-  for (let j = 0; j < rowsN; j++) { rowY.push(H); H += rowU[j]! + randInt(rng, c.gapMin, c.gapMax); }
-  // which sides each room links on: bit 1 left, 2 right, 4 up, 8 down
-  const sideMask = new Array<number>(cells.length).fill(0);
-  for (const [a, b] of pairs) {
-    const dx = gxs[b]! - gxs[a]!, dy = gys[b]! - gys[a]!;
-    sideMask[a] = sideMask[a]! | (dx < 0 ? 1 : dx > 0 ? 2 : dy < 0 ? 4 : 8);
-    sideMask[b] = sideMask[b]! | (dx > 0 ? 1 : dx < 0 ? 2 : dy > 0 ? 4 : 8);
-  }
-
-  const rooms: Room[] = cells.map((_, id) => {
-    const { w, h } = sizes[id]!, m = sideMask[id]!, gx = gxs[id]!, gy = gys[id]!;
-    const r = {
-      x: colX[gx]! + place(rng, colU[gx]!, w, lean(m, 1, 2)),
-      y: rowY[gy]! + place(rng, rowU[gy]!, h, lean(m, 4, 8)),
-      w, h,
-    };
+  // the cache room (the last horde room before the stair) carries the old side room's reward: see rooms.ts
+  const cacheId = cacheRoomId(n);
+  const rooms: Room[] = rects.map((r, id) => {
     const kind = kinds[id]!;
     const waves = kind === "start" ? 0 : Math.min(c.wavesMax, Math.floor(c.wavesBase + c.wavesPerFloor * (depth - 1)));
-    const mult = kind === "start" ? 0 : kind === "side" ? c.sideBudgetMult : kind === "stair" ? c.stairBudgetMult : 1;
+    const mult = kind === "start" ? 0 : (kind === "stair" ? c.stairBudgetMult : 1) * (id === cacheId ? c.cacheBudgetMult : 1);
     return {
       id, kind, state: kind === "start" ? "clear" : "unseen",
       x: r.x, y: r.y, w: r.w, h: r.h, cx: 0, cy: 0,
       doors: [], vents: [],
       budget: Math.round((c.budgetBase + c.budgetPerFloor * depth) * mult), waves, wave: 0,
-      onPath: id < pathLen,
+      onPath: true,
     };
   });
 
-  // 4a: doorways, one in each room's wall per link
+  // 4a: a door at each end of each corridor, in the wall of the room it meets
   const doors: Door[] = [];
-  const corridors: { x: number; y: number; w: number; h: number; horiz: boolean }[] = [];
   const links: FloorPlan["links"] = [];
-  const dw = c.doorWidth;
-  for (const [ia, ib] of pairs) {
-    let A = rooms[ia]!, B = rooms[ib]!;
-    const ca = cells[ia]!, cb = cells[ib]!;
-    const horiz = Math.abs(ca - cb) === 1;
-    // A is left of / above B
-    const swap = horiz ? A.x > B.x : A.y > B.y;
-    if (swap) { const t = A; A = B; B = t; }
-    if (horiz) {
-      const lo = Math.max(A.y, B.y) + 2, hi = Math.min(A.y + A.h, B.y + B.h) - 2 - dw;
-      const y = randInt(rng, lo, hi);
-      const da = doors.push({ x: A.x + A.w - 1, y, w: 1, h: dw, a: A.id, b: B.id, open: true }) - 1;
-      const db = doors.push({ x: B.x, y, w: 1, h: dw, a: B.id, b: A.id, open: true }) - 1;
-      A.doors.push(da); B.doors.push(db);
-      links.push({ a: A.id, b: B.id, da, db });
-      corridors.push({ x: A.x + A.w, y, w: B.x - (A.x + A.w), h: dw, horiz: true });
-    } else {
-      const lo = Math.max(A.x, B.x) + 2, hi = Math.min(A.x + A.w, B.x + B.w) - 2 - dw;
-      const x = randInt(rng, lo, hi);
-      const da = doors.push({ x, y: A.y + A.h - 1, w: dw, h: 1, a: A.id, b: B.id, open: true }) - 1;
-      const db = doors.push({ x, y: B.y, w: dw, h: 1, a: B.id, b: A.id, open: true }) - 1;
-      A.doors.push(da); B.doors.push(db);
-      links.push({ a: A.id, b: B.id, da, db });
-      corridors.push({ x, y: A.y + A.h, w: dw, h: B.y - (A.y + A.h), horiz: false });
-    }
+  for (let i = 0; i < corridors.length; i++) {
+    const k = corridors[i]!, A = rooms[i]!, B = rooms[i + 1]!;
+    const end = (r: Room, other: Room): Door => k.horiz
+      ? { x: r.x + r.w === k.x ? k.x - 1 : k.x + k.w, y: k.y, w: 1, h: k.h, a: r.id, b: other.id, open: true }
+      : { x: k.x, y: r.y + r.h === k.y ? k.y - 1 : k.y + k.h, w: k.w, h: 1, a: r.id, b: other.id, open: true };
+    const da = doors.push(end(A, B)) - 1, db = doors.push(end(B, A)) - 1;
+    A.doors.push(da); B.doors.push(db);
+    links.push({ a: A.id, b: B.id, da, db });
   }
 
   // 4b: paint
@@ -260,7 +212,7 @@ export function generateFloor(s: SimState, depth: number): void {
   f.stairX = stairX + 0.5; f.stairY = stairY + 0.5;
   f.stairOpen = false;
   refreshSolid(f);
-  lastPlan = { gridW: gw, gridH: gh, cells, gens, links };
+  lastPlan = { dirX, steps, gens, links, corridors };
 
   clearPool(s.enemies);
   clearPool(s.bullets);

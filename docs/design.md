@@ -65,7 +65,7 @@ death, anywhere → smithy (fit stamped parts to the starting pistol) → new ru
 
 1. **A floor** is a small procedural map of big rooms (see "Procedural floors"). You enter a
    room, the doors shut, and a horde comes in waves from marked vents. Clear it and the
-   doors open. Somewhere on the floor is the stair up.
+   doors open. The rooms form one path, and the stair up is in the last of them.
 2. **The bench is the checkpoint.** It stands on the landing between two floors. Nothing
    attacks you there. It lays out **three parts, each for a different slot**. Take one, or
    take none and patch yourself up (heal 2 pips).
@@ -428,17 +428,33 @@ the mix, and a boss on its third floor.
 | **The Works** | 4-6 | Rust and warm iron, gantries, slag channels (ground that burns). | Bulwarks, Lobbers, Broodsacks. |
 | **The Crown** | 7-9 | Pale brick, open sky through broken flue, wind. | Bellwethers, and every mix. |
 
-### Layout: a graph of rooms on a grid
+### Layout: a single path, never a maze
 
-* A floor is a coarse grid of cells (4 × 4 at most). A random walk from the start cell to
-  the stair cell lays the **main path** (3 rooms on floor 1, up to 6 on floor 9). One to
-  three **side rooms** branch off it.
-* Each cell holds one room made by a **room generator** with parameters, not by a fixed
-  template: open hall, pillared hall, ring (a hall round a solid core), cross, and a
-  cellular cave. A generator plus a seed gives a room; five generators give floors that
-  don't repeat.
+**Decided by the user (2026-12-06): floors are one chain of rooms from the start to the
+stair.** No side rooms, branches, dead ends or loops, and no labyrinth inside a room. You
+always know which way is forward.
+
+* A floor is a **chain**: start, then the horde rooms, then the stair room (4 rooms on
+  floor 1, `floor.roomsBase + floor.roomsPerFloor × depth`, up to 6 on floor 9). Each room
+  has one entrance and one exit (the start and the stair one door each); doors exist only on
+  the path.
+* **The path climbs.** Each next room is either above the last or onward to one side
+  (right or left, chosen per floor), never back down or back across. Turns are allowed
+  (`floor.turnChance`), but a room's edges never move backwards, so the chain reads as one
+  direction and no room can touch any but its two neighbours. At most `floor.stepsMax` steps
+  go each way, which keeps the floor inside 192 × 160 tiles.
+* Rooms are joined by **short straight corridors**, one doorway (3 tiles) wide and
+  `floor.gapMin`..`floor.gapMax` (2-6) tiles long.
+* Each room is made by a **room generator** with parameters, not by a fixed template: open
+  hall (sometimes with low walls), pillared hall, ring (a hall round a solid core), cross,
+  and a cave arena (a rounded blob filling the room with rock clusters for cover). A
+  generator plus a seed gives a room; five generators give floors that don't repeat.
+* **Every room is one open space with obstacles as cover, never corridors.** No gap
+  anywhere on the floor is narrower than 3 tiles, every room's floor is one connected area
+  of at least half its interior, and nothing walkable lies outside the rooms and the
+  corridors between consecutive rooms (all checked over 1,500 floors in `tests/floor.test.ts`).
 * Rooms are **big**: 24 × 16 to 40 × 28 tiles. A horde needs space to be a horde, and
-  kiting needs somewhere to go. Corridors are short doorways between neighbouring cells.
+  kiting needs somewhere to go.
 * The whole floor is one tile grid. Movement, bullets and the enemies' pathfinding all read
   it.
 
@@ -448,7 +464,7 @@ Room kinds:
 | --- | --- |
 | Start | Empty. A breath, and a look at the gun. |
 | Horde | Doors shut. Two to four waves pour from marked vents. Doors open when it's clear. |
-| Side | Off the main path and optional: a brass cache behind a harder horde, or a room with a hazard and a life pip. Reasons to take a risk. |
+| Cache | The last horde room before the stair: a harder horde (`floor.cacheBudgetMult`), and a brass cache and a life pip when it clears, a breather before the stair fight. (This is the old optional side room's reward, moved onto the path; `side` stays in the `RoomKind` type but is never generated.) |
 | Stair | The last room. On a boss floor it's the arena. The stair opens when it's clear and leads to the bench. |
 
 ### How difficulty scales

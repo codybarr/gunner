@@ -76,14 +76,45 @@ function genPillars(r: RoomGrid, rng: Rng): void {
   chamfer(r, rng, 3, 0.5);
 }
 
+/**
+ * A cave arena, not a cave maze: a rounded blob that fills the room (a superellipse with a wobbling edge), a few rock
+ * clusters inside it for cover, then a couple of smoothing steps. openWide() afterwards removes any narrow neck.
+ */
 function genCave(r: RoomGrid, rng: Rng): void {
   const { w, h, g } = r;
-  const fill = config.floor.caveFill;
+  const c = config.floor;
+  const ax = (w - 2) / 2, ay = (h - 2) / 2, mx = w / 2, my = h / 2;
+  const pw = rng.range(3, 6);                   // 2 is an ellipse; higher is squarer, so the corners stay open
+  // edge wobble: a sum of three low harmonics of the angle, in tiles
+  const amp = [rng.range(0, 1), rng.range(0, 1), rng.range(0, 1)], ph = [rng.range(0, 7), rng.range(0, 7), rng.range(0, 7)];
   for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      g[y * w + x] = x === 0 || y === 0 || x === w - 1 || y === h - 1 ? 1 : rng.chance(fill) ? 1 : 0;
+    for (let x = 0; x < w; x++) {
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { g[y * w + x] = 1; continue; }
+      const dx = x + 0.5 - mx, dy = y + 0.5 - my;
+      const t = Math.atan2(dy / ay, dx / ax);
+      let wob = 0;
+      for (let k = 0; k < 3; k++) wob += amp[k]! * Math.sin((k + 2) * t + ph[k]!);
+      const e = Math.max(0, c.caveEdge * (1 + wob / 2));      // rim inset here, tiles
+      g[y * w + x] = Math.abs(dx / (ax - e)) ** pw + Math.abs(dy / (ay - e)) ** pw > 1 ? 1 : 0;
+    }
+  // rock clusters for cover, kept off the rim and apart from each other, so they never pinch the blob into channels or
+  // close into pockets
+  const rocks = Math.round(((w - 2) * (h - 2) * c.caveRocks) / 100);
+  const placed: number[] = [];
+  for (let i = 0; i < rocks * 3 && placed.length < rocks * 3; i++) {
+    const rx = mx + rng.range(-0.55, 0.55) * ax, ry = my + rng.range(-0.45, 0.45) * ay;
+    const rr = rng.range(1.4, 2.6);
+    let near = false;
+    for (let j = 0; j < placed.length; j += 3)
+      if (Math.hypot(placed[j]! - rx, placed[j + 1]! - ry) < placed[j + 2]! + rr + 4) near = true;
+    if (near) continue;
+    placed.push(rx, ry, rr);
+    for (let y = Math.floor(ry - rr); y <= Math.ceil(ry + rr); y++)
+      for (let x = Math.floor(rx - rr); x <= Math.ceil(rx + rr); x++)
+        if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && (x + 0.5 - rx) ** 2 + (y + 0.5 - ry) ** 2 <= rr * rr) g[y * w + x] = 1;
+  }
   const tmp = new Uint8Array(w * h);
-  for (let s = 0; s < config.floor.caveSteps; s++) {
+  for (let s = 0; s < c.caveSteps; s++) {
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
@@ -121,18 +152,22 @@ function genCross(r: RoomGrid, rng: Rng): void {
   if (rng.chance(0.4)) rect(r, (r.w >> 1) - 1, (r.h >> 1) - 1, 2, 2, 1);   // a post in the middle
 }
 
+/** The narrowest gap a room keeps anywhere: no channel or pinch thinner than this many tiles. */
+export const MIN_GAP = 3;
+
 /**
- * Fill every floor tile that no fully open 2×2 block covers: no 1-wide channels or diagonal pinches that a body of
- * radius ≥ 0.5 (Cinderpot, Ramhorn) can't get through, so nothing gets stuck out of reach and out of sight.
+ * Fill every floor tile that no fully open MIN_GAP × MIN_GAP block covers: no 1- or 2-wide channels, slots or diagonal
+ * pinches. A room stays one open space with obstacles in it, never corridors, and no body gets stuck out of reach.
  */
-function openTwoByTwo(r: RoomGrid): void {
-  const { w, h, g } = r;
+function openWide(r: RoomGrid): void {
+  const { w, h, g } = r, k = MIN_GAP;
   const keep = new Uint8Array(w * h);
-  for (let y = 0; y < h - 1; y++)
-    for (let x = 0; x < w - 1; x++) {
-      const i = y * w + x;
-      if (g[i] || g[i + 1] || g[i + w] || g[i + w + 1]) continue;
-      keep[i] = 1; keep[i + 1] = 1; keep[i + w] = 1; keep[i + w + 1] = 1;
+  for (let y = 0; y + k <= h; y++)
+    for (let x = 0; x + k <= w; x++) {
+      let ok = true;
+      for (let j = 0; j < k && ok; j++) for (let i = 0; i < k; i++) if (g[(y + j) * w + x + i]) { ok = false; break; }
+      if (!ok) continue;
+      for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) keep[(y + j) * w + x + i] = 1;
     }
   for (let i = 0; i < w * h; i++) if (!g[i] && !keep[i]) g[i] = 1;
 }
@@ -184,18 +219,19 @@ function doorInside(r: RoomGrid, d: LocalDoor, out: Int32Array): void {
 }
 
 /**
- * Build one room's interior with generator `gen`. Doors are guaranteed to reach one connected region, and every floor tile
- * not in it is filled. Returns false when the result is too cramped (the caller tries again).
+ * Build one room's interior with generator `gen`. No gap is narrower than MIN_GAP, doors are guaranteed to reach one
+ * connected region, and every floor tile not in it is filled. Returns false when the result is too cramped (the caller tries again).
  */
 export function buildRoom(r: RoomGrid, gen: number, doors: readonly LocalDoor[], rng: Rng): boolean {
   const { w, h, g } = r;
   switch (gen) {
     case GEN.Pillars: genPillars(r, rng); break;
-    case GEN.Cave: genCave(r, rng); openTwoByTwo(r); break;
+    case GEN.Cave: genCave(r, rng); break;
     case GEN.Ring: if (!genRing(r, rng)) genOpen(r, rng); break;
     case GEN.Cross: genCross(r, rng); break;
     default: genOpen(r, rng);
   }
+  openWide(r);
   const lab = new Int32Array(w * h), queue = new Int32Array(w * h), cnt = new Int32Array(1), di = new Int32Array(4);
   // every doorway opens two tiles deep into the room
   for (const d of doors) {

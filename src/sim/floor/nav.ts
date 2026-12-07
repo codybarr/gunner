@@ -1,7 +1,8 @@
 // nextGoal: where a player who wants to progress should walk now. For the bot and, later, a minimap arrow.
-// The goal is the first room on the main path that isn't clear (its middle), else the stair. A breadth-first distance field
-// over open tiles toward the goal is rebuilt only when the goal or the floor changes; each call then returns the farthest
-// point a few steps down that field that the player can walk to in a straight line.
+// Floors are a single chain of rooms (gen.ts), so the goal is the next room on it that isn't clear (its middle), else the
+// stair. A breadth-first distance field over open tiles toward the goal is rebuilt only when the goal or the floor
+// changes; each call then returns the farthest point a few steps down that field that the player can walk to in a
+// straight line.
 import type { Floor, SimState, Vec2 } from "../../core/types";
 import { castTiles } from "./tiles";
 

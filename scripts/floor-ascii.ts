@@ -27,7 +27,7 @@ if (import.meta.main) {
   s.run.seed = seed;
   generateFloor(s, depth);
   const f = s.floor;
-  console.log(`seed ${seed}, depth ${depth}: ${f.w}×${f.h} tiles, ${f.rooms.length} rooms, ${f.doors.length} doors`);
+  console.log(`seed ${seed}, depth ${depth}: ${f.w}×${f.h} tiles, ${f.rooms.length} rooms, ${f.doors.length} doors, climbing ${lastPlan.dirX > 0 ? "right" : "left"} by ${lastPlan.steps.join("")}`);
   for (const r of f.rooms)
     console.log(`  room ${r.id.toString(36)}: ${r.kind.padEnd(5)} ${GEN_NAMES[lastPlan.gens[r.id]!]!.padEnd(7)} ${r.w}×${r.h}  budget ${r.budget}, ${r.waves} waves, ${r.vents.length} vents`);
   console.log(floorAscii(f));
