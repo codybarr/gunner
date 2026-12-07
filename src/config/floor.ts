@@ -1,13 +1,13 @@
 // Floors, rooms and the climb (workstream D). Every number here shows in the tuning panel.
 export const floor = {
   /** threat budget of a horde room: budgetBase + budgetPerFloor × depth, split over its waves */
-  budgetBase: 14, budgetPerFloor: 8,
+  budgetBase: 12, budgetPerFloor: 8,
   /** waves in a horde room: wavesBase + wavesPerFloor × (depth - 1), at most wavesMax */
   wavesBase: 2, wavesPerFloor: 0.25, wavesMax: 4,
   /** seconds between a wave dying and the next rising */ waveGap: 2.0,
   riseTime: 0.8,
   /** rooms on the main path (start and stair included): roomsBase + roomsPerFloor × depth, at most pathMax */
-  roomsBase: 3, roomsPerFloor: 0.5, pathMax: 6,
+  roomsBase: 3.5, roomsPerFloor: 0.5, pathMax: 6,
   /** side rooms off the main path: sideMin, plus one more (up to sideMax) with chance sideChance + sideChancePerFloor × depth */
   sideMin: 1, sideMax: 2, sideChance: 0.2, sideChancePerFloor: 0.08,
   /** side rooms: budget multiplier, the brass cache (pickups × value) and a life pip on clear */

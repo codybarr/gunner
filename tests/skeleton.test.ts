@@ -14,10 +14,9 @@ test("the walking skeleton: run, bench, death, smithy, next run", () => {
   expect(s.run.excluded).toEqual([]);
   for (const slot of SLOTS) expect(s.gun.parts[slot]).toBeNull();
 
-  s.god = true; // the stub horde outlasts the stub gun; integration rebalances
   runTicks(game, 3000, fillBotInput, (g) => g.s.run.phase !== "play");
-  s.god = false;
   expect(s.run.kills).toBeGreaterThan(0);
+  expect(s.run.phase).not.toBe("dead");
   if (s.run.phase === "play") {
     game.debug.killAll();
     game.debug.gotoStair();

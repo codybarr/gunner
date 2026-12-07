@@ -322,7 +322,7 @@ export interface MetaSave {
   stats: { runs: number; bestDepth: number; kills: number; benches: number };
 }
 export interface SaveStore { load(): MetaSave; save(m: MetaSave): void }
-// localStorage keys: "brass-soot.meta.v1" (save), "brass-soot.tuning.v1" (tuning panel)
+// localStorage keys: "brass-soot.meta.v1" (save), "brass-soot.tuning.v2" (tuning panel; bumped when defaults change)
 
 export interface SimState {
   tick: number; time: number;
