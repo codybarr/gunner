@@ -20,7 +20,7 @@ export function createEnemyPool(cap = 512): EnemyPool {
 export function createBulletPool(cap = 1024): BulletPool {
   return makePool(cap, {
     x: F32, y: F32, vx: F32, vy: F32, r: F32, dmg: F32, life: F32, age: F32,
-    flags: U32, look: U8, element: U8, pierce: I8, bounce: I8, gen: U8, lastHit: U32, tx: F32, ty: F32, aux: F32,
+    flags: U32, look: U8, element: U8, pierce: I8, bounce: I8, gen: U8, lastHit: U32, tx: F32, ty: F32, aux: F32, hitT: F32,
   });
 }
 export function createZonePool(cap = 128): ZonePool {

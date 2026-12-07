@@ -17,14 +17,17 @@ export const PARTS: readonly Part[] = [
 
 export const PART_BY_ID: Readonly<Record<PartId, Part | undefined>> = Object.fromEntries(PARTS.map((p) => [p.id, p]));
 
-/** The spike's 24 (docs/spike-plan.md, "B"): three per slot. The rest are the stretch parts. */
+/** Three per slot: the pair soak's core set (every pair of these in different slots is soaked). */
 export const SPIKE_PARTS: readonly PartId[] = [
-  "scattermouth", "longbore", "twinned-barrel",
-  "fan-hammer", "three-tap", "slow-hand",
-  "drum", "thrown-mag", "last-word",
-  "cinder-rounds", "galvanic-rounds", "seedshot",
-  "ricochet-crown", "whistler", "blast-cap",
-  "bead-of-calm", "crowd-reader", "soot-mark",
-  "slide-grip", "kicker-stock", "knuckle-guard",
-  "bell-charm", "second-hand", "glass-charm",
+  "buckmaw", "saw-launcher", "thunder-rail",
+  "gatling", "capacitor", "drumfire",
+  "nova-mag", "leyden-jar", "salvo-mag",
+  "cinder-rounds", "cluster-rounds", "singularity-rounds",
+  "flamer", "tesla-coil", "mortar",
+  "seeker-lens", "lock-on", "strike-caller",
+  "cinder-heels", "blink-coil", "storm-step",
+  "orbit-saws", "drone", "hive",
 ];
+
+/** Every part's id and its one-word art hint (Part.look), for the smithy's gun art. */
+export const PART_LOOKS: Readonly<Record<PartId, string>> = Object.fromEntries(PARTS.map((p) => [p.id, p.look ?? p.slot]));

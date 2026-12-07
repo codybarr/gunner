@@ -5,6 +5,8 @@ import { config } from "../src/config";
 import { fillBotInput } from "../src/dev/bot";
 import { rollOffers } from "../src/meta/offers";
 import { PARTS } from "../src/sim/gun/parts";
+import { Orbit } from "../src/sim/gun/bullets";
+import { countOrbit } from "../src/sim/gun/weapons";
 import { makeGame, runTicks } from "./helpers";
 import { memoryStore } from "../src/meta/save";
 
@@ -128,20 +130,25 @@ test("the journey: pistol, a cleared horde room, a proof bench, death, the smith
   }
 });
 
-test("a real room clear runs the parts' onRoomClear (Anchor Grip's plate comes back)", () => {
+test("a real room clear with company: the Orbit Saws grind the horde, and come back on the next floor", () => {
   const game = makeGame(7);
   game.startRun(7);
   const s = game.s;
-  game.debug.give("anchor-grip");
-  s.player.armour = 0;
+  game.debug.give("orbit-saws");
   s.god = true;
-  let armourAtClear = -1;
+  let cleared = false;
   runTicks(game, 60 * 120, fillBotInput, (g) => {
     const q = g.s.events;
-    for (let i = 0; i < q.n; i++) if (q.type[i] === Ev.RoomClear) armourAtClear = g.s.player.armour;
-    return armourAtClear >= 0;
+    for (let i = 0; i < q.n; i++) if (q.type[i] === Ev.RoomClear) cleared = true;
+    return cleared;
   });
-  expect(armourAtClear).toBe(1);
+  expect(cleared).toBe(true);
+  expect(countOrbit(s, Orbit.Saw)).toBe(config.gun.sawOrbitN);
+  toBench(game);
+  game.patchUp();
+  expect(countOrbit(s, Orbit.Saw)).toBe(0);   // a new floor empties the pools
+  runTicks(game, 2);
+  expect(countOrbit(s, Orbit.Saw)).toBe(config.gun.sawOrbitN);
 });
 
 test("a new floor forgets the last floor's statuses, dash and stair time", () => {

@@ -1,9 +1,12 @@
-// Charm: which rule is broken?
-import { BF, BulletLook, PickupKind, type Part } from "../../../core/types";
+// Charm: company. Orbiting saws, a tesla halo, a clockwork drone, a hive of brass bees, the ghost of your gun.
+import { BulletLook, Element, type Part } from "../../../core/types";
 import { config } from "../../../config";
-import { bigMem, gunX } from "../extra";
-import { spawnFree } from "../bullets";
-import { fireEcho } from "../gun";
+import { nearestEnemy } from "../../enemies/api";
+import { chain, chainFirstUid } from "../../status";
+import { Orbit } from "../bullets";
+import { bigMem } from "../extra";
+import { fireEcho, hasHallmark } from "../gun";
+import { findOrbit, keepOrbit, spawnBee } from "../weapons";
 
 const cg = config.gun;
 
@@ -14,22 +17,77 @@ const ECHO_N = 16, ECHO_W = 11;
 
 export const CHARMS: readonly Part[] = [
   {
-    id: "bell-charm", name: "Bell Charm", slot: "charm", rarity: "tooled", tags: ["pierce"],
-    does: "Every fifth shot is a bell shot: three times the size, pierces everything, triggers every on-hit effect.",
-    cost: "The four between do 10% less.",
+    id: "orbit-saws", name: "Orbit Saws", slot: "charm", rarity: "stock", tags: ["close"], look: "orbitSaw",
+    does: "Two sawblades circle you, grinding whatever they touch.", cost: "You walk 10% slower.",
+    stats(g) { g.moveMult *= cg.sawOrbitMove; },
     hooks: {
-      // mem[0]: shots since the last bell
-      onFire(c, shot) {
-        const m = c.mem;
-        m[0] = m[0]! + 1;
-        if (m[0]! >= cg.bellEvery) { m[0] = 0; shot.flags |= BF.Bell; shot.sizeMult *= cg.bellSize; }
-        else if (!(shot.flags & BF.Bell)) shot.dmgMult *= cg.bellOthers;
+      onTick(c) {
+        const st = c.gun.stats;
+        keepOrbit(c.s, Orbit.Saw, cg.sawOrbitN, cg.sawOrbitR, 0.3, st.damage * cg.sawOrbitDmg, BulletLook.Saw, false);
       },
     },
   },
   {
-    id: "second-hand", name: "Second Hand", slot: "charm", rarity: "signed", tags: ["multi"],
-    does: "A ghost of your gun circles you and repeats every shot 0.4 s later at half damage.",
+    id: "tesla-halo", name: "Tesla Halo", slot: "charm", rarity: "stock", tags: ["shock"], look: "halo",
+    does: "Every 0.7 s lightning leaps from you to the two nearest enemies, and chains on once more.", cost: "One pip less of life.",
+    stats(g) { g.maxHp -= 1; },
+    hooks: {
+      // mem[0]: seconds since the last discharge
+      onTick(c, dt) {
+        const s = c.s, m = c.mem, p = s.player;
+        m[0] = m[0]! + dt;
+        if (m[0]! < cg.haloEvery) return;
+        const dmg = c.gun.stats.damage * cg.haloDmg;
+        let any = 0, skip = 0;
+        for (let k = 0; k < cg.haloTargets; k++) {
+          any += chain(s, p.x, p.y - 0.5, cg.haloR, cg.haloJumps, cg.coilJump, dmg, 0, 0, skip);
+          if (chainFirstUid === 0) break;
+          skip = chainFirstUid;
+        }
+        if (any > 0 || m[0]! > cg.haloEvery * 3) m[0] = 0;
+      },
+    },
+  },
+  {
+    id: "drone", name: "Clockwork Drone", slot: "charm", rarity: "tooled", tags: ["multi"], look: "drone",
+    does: "A clockwork drone hovers at your shoulder and fires your own rounds at the nearest enemy, three times a second.",
+    cost: "Your own shots do 15% less.",
+    stats(g) { g.damage *= cg.droneOwn; },
+    hooks: {
+      // mem[0]: seconds since the drone last fired
+      onTick(c, dt) {
+        const s = c.s, m = c.mem, st = c.gun.stats;
+        keepOrbit(s, Orbit.Drone, 1, cg.droneOrbit, 0.2, 0, BulletLook.Drone, true);
+        m[0] = m[0]! + dt;
+        if (m[0]! < cg.droneEvery) return;
+        const d = findOrbit(s, Orbit.Drone);
+        if (d < 0) return;
+        const bl = s.bullets, x = bl.x[d]!, y = bl.y[d]!;
+        const e = nearestEnemy(s, x, y, cg.droneRange);
+        if (e < 0) return;
+        m[0] = 0;
+        const a = Math.atan2(s.enemies.y[e]! - y, s.enemies.x[e]! - x);
+        fireEcho(s, x, y, a, st.pellets, st.fan, st.spread, cg.droneMult / cg.droneOwn, 1, 0.8, st.flags, st.pierce);
+      },
+    },
+  },
+  {
+    id: "hive", name: "Brass Hive", slot: "charm", rarity: "tooled", tags: ["kill", "homing"], look: "hive",
+    does: "Every kill lets loose a clockwork bee that hunts the horde and stings through two bodies. Up to twelve fly at once.",
+    cost: "Your own shots do 10% less.",
+    stats(g) { g.damage *= cg.hiveOwn; },
+    hooks: {
+      onKill(c, e) {
+        const s = c.s, en = s.enemies, mind = hasHallmark(c.gun, "hive-mind");
+        const life = cg.beeLife * (mind ? cg.hiveMindLife : 1);
+        spawnBee(s, en.x[e]!, en.y[e]!, c.rng.next() * 6.283, c.gun.stats.damage / cg.hiveOwn * cg.beeDmg, life,
+          mind ? Element.Mark : c.gun.stats.element);
+      },
+    },
+  },
+  {
+    id: "second-hand", name: "Second Hand", slot: "charm", rarity: "signed", tags: ["multi"], look: "ghost",
+    does: "The ghost of your gun circles you and repeats every shot 0.4 s later at half damage.",
     cost: "Your own shots do 25% less.",
     stats(g) { g.damage *= cg.secondOwn; },
     hooks: {
@@ -45,57 +103,19 @@ export const CHARMS: readonly Part[] = [
         }
       },
       onTick(c) {
-        const s = c.s, q = bigMem(c.gun, "second-hand", ECHO_N * ECHO_W), p = s.player;
-        const ga = s.time * 2.5, gx = p.x + Math.cos(ga) * cg.secondOrbit, gy = p.y + Math.sin(ga) * cg.secondOrbit;
+        const s = c.s, q = bigMem(c.gun, "second-hand", ECHO_N * ECHO_W);
+        keepOrbit(s, Orbit.Ghost, 1, cg.secondOrbit, 0.2, 0, BulletLook.Ghost, true);
+        const g = findOrbit(s, Orbit.Ghost);
+        if (g < 0) return;
+        const gx = s.bullets.x[g]!, gy = s.bullets.y[g]!;
         for (let k = 0; k < ECHO_N; k++) {
           const o = k * ECHO_W;
           if (q[o] === 0) continue;
           if (q[o]! > s.time + cg.secondDelay + 0.05) { q[o] = 0; continue; } // left over from another run
           if (q[o]! > s.time) continue;
           q[o] = 0;
+          // the ghost aims where you aimed, from where it is now
           fireEcho(s, gx, gy, q[o + 1]!, q[o + 2]!, q[o + 3]!, q[o + 4]!, q[o + 5]!, q[o + 6]!, q[o + 7]!, q[o + 8]!, q[o + 9]!);
-        }
-      },
-      onBullet(c, b) { if (c.s.bullets.dmg[b]! < c.gun.stats.damage * 0.75) c.s.bullets.look[b] = BulletLook.Pellet; },
-    },
-  },
-  {
-    id: "glass-charm", name: "Glass Charm", slot: "charm", rarity: "signed", tags: ["fragile"],
-    does: "Double damage.", cost: "Two pips of life.",
-    stats(g) { g.damage *= cg.glassCharmMult; g.maxHp = cg.glassCharmHp; },
-  },
-  {
-    id: "grudge-token", name: "Grudge Token", slot: "charm", rarity: "tooled", tags: ["fragile"],
-    does: "Being hurt slows the horde for 1.5 s and makes your next magazine do double.", cost: "One pip less of life.",
-    stats(g) { g.maxHp -= 1; },
-    hooks: {
-      // mem[0] seconds of slow left, mem[1] 1 = owed a magazine, 2 = this magazine is doubled
-      onHurt(c, pips) { c.mem[0] = cg.grudgeTime; if (c.mem[1] === 0) c.mem[1] = 1; return pips; },
-      onTick(c, dt) {
-        const m = c.mem;
-        gunX(c.gun).hordeSlow = m[0]! > 0 ? cg.grudgeSlow : 1;
-        if (m[0]! > 0) m[0] = Math.max(0, m[0]! - dt);
-      },
-      onReloadStart(c) { if (c.mem[1] === 2) c.mem[1] = 0; },
-      onReloadEnd(c) { if (c.mem[1] === 1) c.mem[1] = 2; },
-      onFire(c, shot) { if (c.mem[1] === 2) shot.dmgMult *= cg.grudgeMult; },
-    },
-  },
-  {
-    id: "lodestone", name: "Lodestone", slot: "charm", rarity: "tooled", tags: ["multi"],
-    does: "Brass flies to you from anywhere. Every 25 brass fires a ring of twelve bullets of your own rounds.",
-    cost: "Rerolls cost double.",
-    late(_g, gun) { const x = gunX(gun); x.magnetAll = true; x.rerollMult = cg.lodestoneReroll; },
-    hooks: {
-      // mem[0]: brass picked up since the last ring
-      onPickup(c, kind, value) {
-        if (kind !== PickupKind.Brass) return;
-        const m = c.mem, s = c.s, p = s.player, st = c.gun.stats, n = Math.max(1, cg.lodestoneRing | 0);
-        m[0] = m[0]! + value;
-        while (m[0]! >= cg.lodestoneEvery) {
-          m[0] = m[0]! - cg.lodestoneEvery;
-          const life = st.range / Math.max(1, st.bulletSpeed), a0 = s.time * 1.7;
-          for (let k = 0; k < n; k++) spawnFree(s, p.x, p.y, a0 + (k / n) * Math.PI * 2, st.bulletSpeed, st.damage, BF.Child, 1, life);
         }
       },
     },

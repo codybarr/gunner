@@ -53,6 +53,11 @@ export const Ev = {
   PartFitted: 21,   //                   a slot index   b rarity index
   Hallmark: 22,     //                   a hallmark index
   Status: 23,       // x,y               a element      b 1 if reaction
+  // additive (the gun-parts redesign): presentation for the loud parts
+  Arc: 24,          // x,y from          a to x         b to y          (lightning between two points)
+  Beam: 25,         // x,y from          a angle        b length        (a rail beam)
+  Nova: 26,         // x,y               a radius       b element       (a ring going off round a point)
+  Cone: 27,         // x,y apex          a angle        b radius        (a shockwave cone)
 } as const;
 export type EvType = (typeof Ev)[keyof typeof Ev];
 
@@ -109,7 +114,11 @@ export const BF = {                                // bullet flags
 export const Element = { None: 0, Burn: 1, Chill: 2, Shock: 3, Mark: 4 } as const;
 export type ElementId = (typeof Element)[keyof typeof Element];
 
-export const BulletLook = { Round: 0, Pellet: 1, Slug: 2, Bell: 3, Shard: 4, Clot: 5, Mag: 6 } as const;
+export const BulletLook = {
+  Round: 0, Pellet: 1, Slug: 2, Bell: 3, Shard: 4, Clot: 5, Mag: 6,
+  // additive (the gun-parts redesign)
+  Saw: 7, Missile: 8, Flame: 9, Ring: 10, Shell: 11, Bomblet: 12, Mine: 13, Bee: 14, Drone: 15, Ghost: 16,
+} as const;
 
 export interface BulletPool extends Pool {         // cap 1024
   x: F32; y: F32; vx: F32; vy: F32; r: F32;
@@ -119,9 +128,12 @@ export interface BulletPool extends Pool {         // cap 1024
   lastHit: U32;                                    // uid of the last enemy hit, so a piercing bullet doesn't hit it twice
   tx: F32; ty: F32;                                // Lob target
   aux: F32;
+  /** additive: age at the last hit, for bullets that grind (saws, flames, orbiters) */
+  hitT: F32;
 }
 
-export const ZoneKind = { Tell: 0, LineTell: 1, Blast: 2, Fire: 3 } as const;
+/** Vortex (additive): pulls enemies in for `dur`, then bursts for `dmg`. Strike (additive): a called strike that lands at `delay`. */
+export const ZoneKind = { Tell: 0, LineTell: 1, Blast: 2, Fire: 3, Vortex: 4, Strike: 5 } as const;
 export const Team = { HurtsEnemies: 1, HurtsPlayer: 2, HurtsAll: 3 } as const;
 
 /** Ground marks and areas. Tell/LineTell do nothing but show. Blast hurts once when `t` reaches `delay`. Fire hurts every 0.5 s. */
@@ -265,6 +277,8 @@ export interface Part {
   tags: readonly Tag[];
   /** one line: what it does */ does: string;
   /** one line: what it costs */ cost: string;
+  /** additive: a one-word art hint ("coil", "saw", "missilePod"...) the smithy's gun art keys off */
+  look?: string;
   /** edit the numbers. Called once per build, in SLOTS order. */
   stats?(g: GunStats): void;
   /** second pass, after every part's stats: may read what the others did. */
@@ -322,7 +336,7 @@ export interface MetaSave {
   stats: { runs: number; bestDepth: number; kills: number; benches: number };
 }
 export interface SaveStore { load(): MetaSave; save(m: MetaSave): void }
-// localStorage keys: "brass-soot.meta.v1" (save), "brass-soot.tuning.v2" (tuning panel; bumped when defaults change)
+// localStorage keys: "brass-soot.meta.v1" (save), "brass-soot.tuning.v3" (tuning panel; bumped when defaults change)
 
 export interface SimState {
   tick: number; time: number;

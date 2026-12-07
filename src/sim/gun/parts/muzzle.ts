@@ -1,64 +1,106 @@
-// Muzzle: what does a bullet do in flight, and when it stops?
-import { BF, type Part } from "../../../core/types";
+// Muzzle: what happens at the mouth of the gun. A shockwave, a blast where it stops, a flame cone, a tesla coil, a mortar.
+import { BF, BulletLook, Element, Ev, type Part } from "../../../core/types";
 import { config } from "../../../config";
+import { emit } from "../../../core/events";
 import { queryEnemies } from "../../enemies/api";
-import { gunX } from "../extra";
+import { chain } from "../../status";
+import { spawnFree, XF_DRAG, XF_GRIND } from "../bullets";
+import { hasHallmark, partMem } from "../gun";
+import { damageAndStatus, lobShell } from "../weapons";
+import { inOverdrive } from "./action";
 
 const cg = config.gun;
-const near = new Int32Array(64);
+const near = new Int32Array(128);
 
 export const MUZZLES: readonly Part[] = [
   {
-    id: "ricochet-crown", name: "Ricochet Crown", slot: "muzzle", rarity: "stock", tags: ["bounce"],
-    does: "Bullets bounce off walls twice, gaining 25% per bounce.", cost: "The first flight does a little less.",
-    stats(g) { g.bounce += cg.ricochetBounce; g.bounceGain += cg.ricochetGain; g.damage *= cg.ricochetDmg; },
-  },
-  {
-    id: "bellows", name: "Bellows", slot: "muzzle", rarity: "stock", tags: ["close"],
-    does: "Every shot shoves back whatever stands close in front of you.", cost: "Shoves you back too.",
+    id: "concussion", name: "Concussion Bell", slot: "muzzle", rarity: "stock", tags: ["close"], look: "bellmouth",
+    does: "Every shot also booms out a shockwave cone that hurls back and staggers whatever stands close in front.",
+    cost: "It shoves you back too.",
     hooks: {
+      // mem[0]: time of the last boom
       onFire(c, shot) {
-        const s = c.s, en = s.enemies, p = s.player, ca = Math.cos(shot.angle), sa = Math.sin(shot.angle);
-        const n = queryEnemies(s, p.x + ca * 1.4, p.y + sa * 1.4, 1.6, near);
+        const s = c.s, en = s.enemies, p = s.player, m = c.mem;
+        if (s.time - m[0]! < cg.coneEvery && m[0] !== 0) return;
+        m[0] = s.time;
+        const ca = Math.cos(shot.angle), sa = Math.sin(shot.angle), cosHalf = Math.cos(cg.coneHalf);
+        emit(s.events, Ev.Cone, shot.x, shot.y, shot.angle, cg.coneR);
+        const n = queryEnemies(s, p.x, p.y, cg.coneR, near), dmg = c.gun.stats.damage * cg.coneDmg;
         for (let k = 0; k < n; k++) {
           const e = near[k]!;
-          en.kx[e]! += ca * cg.bellowsShove; en.ky[e]! += sa * cg.bellowsShove;
+          if (en.dead[e]) continue;
+          const dx = en.x[e]! - p.x, dy = en.y[e]! - p.y, d = Math.hypot(dx, dy) || 1;
+          if ((dx * ca + dy * sa) / d < cosHalf && d > 0.9) continue;
+          en.stun[e] = Math.max(en.stun[e]!, cg.coneStun);
+          const fall = 1 - Math.min(1, d / cg.coneR) * 0.5;
+          damageAndStatus(s, e, dmg, ca * cg.coneKnock * fall, sa * cg.coneKnock * fall, 0);
         }
-        p.kickX -= ca * cg.bellowsSelf; p.kickY -= sa * cg.bellowsSelf;
+        p.kickX -= ca * cg.coneSelf; p.kickY -= sa * cg.coneSelf;
       },
     },
   },
   {
-    id: "whistler", name: "Whistler", slot: "muzzle", rarity: "tooled", tags: ["homing"],
-    does: "Bullets bend toward the nearest enemy.", cost: "Bullets are 30% slower.",
-    stats(g) { g.flags |= BF.Homing; g.homing = Math.max(g.homing, cg.whistlerHoming); g.bulletSpeed *= cg.whistlerSpeed; },
-  },
-  {
-    id: "blast-cap", name: "Blast Cap", slot: "muzzle", rarity: "tooled", tags: ["blast"],
-    does: "A bullet that stops (wall, end of range, last pierce) goes off in a small blast.",
+    id: "blast-cap", name: "Blast Cap", slot: "muzzle", rarity: "stock", tags: ["blast"], look: "cap",
+    does: "Every bullet goes off in a blast where it stops: a wall, the end of its range, its last body.",
     cost: "Range is a third shorter. A blast at your feet hurts you.",
     stats(g) { g.flags |= BF.BlastOnEnd; g.range *= cg.blastCapRange; },
   },
   {
-    id: "lingerer", name: "Lingerer", slot: "muzzle", rarity: "signed", tags: ["reload"],
-    does: "Bullets stop at the end of their range and hang there as mines. Reload and every hanging bullet flies to the cursor.",
-    cost: "Hanging bullets fade after 4 s.",
-    stats(g) { g.flags |= BF.Hang; g.range *= 0.6; },
-    late(_g, gun) { gunX(gun).hangTime = cg.hangTime; },
+    id: "flamer", name: "Flamer Nozzle", slot: "muzzle", rarity: "tooled", tags: ["burn", "close"], look: "flamer",
+    does: "Every shot also roars out a cone of flame that sets alight everything it licks.",
+    cost: "Bullets fly a fifth shorter.",
+    stats(g) { g.range *= cg.flamerRange; },
     hooks: {
-      onReloadStart(c) {
-        // Minefield changes the rule: the mines stay, and the thrown magazine sets them off
-        for (let h = 0; h < c.gun.hallmarks.length; h++) if (c.gun.hallmarks[h]!.id === "minefield") return;
-        const s = c.s, b = s.bullets, st = c.gun.stats;
-        const tx = s.input.aimX, ty = s.input.aimY;
-        for (let i = 0; i < b.n; i++) {
-          if (b.dead[i] || !(b.flags[i]! & BF.Hanging)) continue;
-          const dx = tx - b.x[i]!, dy = ty - b.y[i]!, d = Math.hypot(dx, dy) || 1, sp = st.bulletSpeed * 1.2;
-          b.flags[i] = b.flags[i]! & ~(BF.Hanging | BF.Hang);
-          b.vx[i] = (dx / d) * sp; b.vy[i] = (dy / d) * sp;
-          b.life[i] = d / sp + 0.15;
-          b.lastHit[i] = 0;
+      // mem[0]: time of the last gout
+      onFire(c, shot) {
+        const s = c.s, m = c.mem;
+        if (s.time - m[0]! < cg.flameEvery && m[0] !== 0) return;
+        m[0] = s.time;
+        const dmg = c.gun.stats.damage * cg.flameDmg, n = cg.flameCount;
+        for (let k = 0; k < n; k++) {
+          const a = shot.angle + (n > 1 ? -cg.flameSpread + (2 * cg.flameSpread * k) / (n - 1) : 0) + (c.rng.next() - 0.5) * 0.12;
+          const sp = cg.flameSpeed * (0.8 + c.rng.next() * 0.4);
+          const b = spawnFree(s, shot.x, shot.y, a, sp, dmg, BF.Child | BF.NoHooks | XF_DRAG | XF_GRIND, 1, cg.flameLife);
+          if (b < 0) return;
+          const bl = s.bullets;
+          bl.look[b] = BulletLook.Flame; bl.r[b] = cg.flameR; bl.pierce[b] = 100; bl.element[b] = Element.Burn;
         }
+      },
+    },
+  },
+  {
+    id: "tesla-coil", name: "Tesla Coil", slot: "muzzle", rarity: "tooled", tags: ["shock"], look: "coil",
+    does: "Every shot looses a bolt of lightning from the muzzle that chains through up to five enemies, shocking each.",
+    cost: "Bullets do 20% less.",
+    stats(g) { g.damage *= cg.coilBullet; },
+    hooks: {
+      // mem[0]: time of the last bolt
+      onFire(c, shot) {
+        const s = c.s, m = c.mem, gun = c.gun;
+        const over = hasHallmark(gun, "overclock") && inOverdrive(partMem(gun, "overdrive"));
+        if (!over && s.time - m[0]! < cg.coilEvery && m[0] !== 0) return;
+        m[0] = s.time;
+        const jumps = over ? cg.coilJumps * 2 : cg.coilJumps, jr = over ? cg.coilJump * 2 : cg.coilJump;
+        chain(s, shot.x, shot.y, cg.coilRange, jumps, jr, gun.stats.damage / cg.coilBullet * cg.coilDmg, Math.cos(shot.angle), Math.sin(shot.angle));
+      },
+    },
+  },
+  {
+    id: "mortar", name: "Siege Mortar", slot: "muzzle", rarity: "signed", tags: ["blast", "far"], look: "mortar",
+    does: "Every third shot also lobs a mortar shell at the cursor, over walls and heads, landing in a huge blast.",
+    cost: "A shell that lands at your feet hurts you, and your bullets fly a fifth shorter.",
+    stats(g) { g.range *= 0.8; },
+    hooks: {
+      // mem[0]: shots since the last shell
+      onFire(c, shot) {
+        const s = c.s, m = c.mem, p = s.player, st = c.gun.stats;
+        m[0] = m[0]! + 1;
+        if (m[0]! < cg.mortarEvery) return;
+        m[0] = 0;
+        let dx = s.input.aimX - p.x, dy = s.input.aimY - p.y;
+        const d = Math.hypot(dx, dy) || 1, to = Math.min(cg.mortarMax, Math.max(cg.mortarMin, d));
+        dx = (dx / d) * to; dy = (dy / d) * to;
+        lobShell(s, shot.x, shot.y, p.x + dx, p.y + dy, cg.mortarFlight, st.damage * cg.mortarDmg, cg.mortarR, BulletLook.Shell);
       },
     },
   },

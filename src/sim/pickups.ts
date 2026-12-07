@@ -36,7 +36,7 @@ export function updatePickups(s: SimState, dt: number): void {
       runOnPickup(s, kind, value);
       continue;
     }
-    const sp = all && p.kind[i] === PickupKind.Brass ? Math.max(cp.magnetSpeed, config.gun.lodestoneMagnet) : cp.magnetSpeed;
+    const sp = all && p.kind[i] === PickupKind.Brass ? Math.max(cp.magnetSpeed, config.gun.magnetAllSpeed) : cp.magnetSpeed;
     if (pl.hp > 0 && d < R && d > 0 && (d < cp.pickupRadius || p.kind[i] === PickupKind.Brass)) { p.vx[i] = (dx / d) * sp; p.vy[i] = (dy / d) * sp; }
     else { p.vx[i]! *= friction; p.vy[i]! *= friction; }
     if (Math.abs(p.vx[i]!) + Math.abs(p.vy[i]!) < 0.02) continue;

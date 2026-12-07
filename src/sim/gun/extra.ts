@@ -29,8 +29,10 @@ export interface GunExtra {
   hordeSlow: number;
   /** brass flies to the player from anywhere (Lodestone) */
   magnetAll: boolean;
-  /** rerolls at the bench cost this many times as much (Lodestone) */
+  /** rerolls at the bench cost this many times as much */
   rerollMult: number;
+  /** steam bursts are this many times as big and as hot (Steam Engine) */
+  steamMult: number;
 }
 
 function defaults(x: GunExtra): GunExtra {
@@ -39,7 +41,7 @@ function defaults(x: GunExtra): GunExtra {
   x.tapMult = 1; x.chargePierce = 0; x.chargeSize = 1;
   x.shards = 0; x.shardMult = 0.45; x.executeBelow = 0;
   x.noReload = false; x.hangTime = 4; x.hordeSlow = 1;
-  x.magnetAll = false; x.rerollMult = 1;
+  x.magnetAll = false; x.rerollMult = 1; x.steamMult = 1;
   return x;
 }
 

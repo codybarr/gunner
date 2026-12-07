@@ -102,6 +102,7 @@ export function arc(s: SimState, from: number, count: number, range: number, dmg
   for (let q = 0; q < picked; q++) {
     const j = arcPicked[q]!;
     emit(s.events, Ev.Status, en.x[j]!, en.y[j]!, Element.Shock, 1);
+    emit(s.events, Ev.Arc, x, y, en.x[j]!, en.y[j]!);
     const burning = en.burn[j]! > 0;
     const jx = en.x[j]!, jy = en.y[j]!;
     damageEnemy(s, j, dmg * (en.mark[j]! > 0 ? 1 + cg.markBonus : 1), 0, 0, -1);
@@ -109,6 +110,67 @@ export function arc(s: SimState, from: number, count: number, range: number, dmg
       spawnZone(s, ZoneKind.Fire, Team.HurtsEnemies, jx, jy, cg.arcFireR, 0, cg.arcFireTime, cg.burnDps * 0.5, Element.Burn);
   }
   return picked;
+}
+
+const chainUid = new Uint32Array(32);
+let chainsThisTick = 0;
+/** uid of the first body the last chain struck (0 if none): a second chain from the same point can skip it */
+export let chainFirstUid = 0;
+
+/** A new tick: the chain budget (cfg.chainsPerTick) starts again. Called by updateGun. */
+export function resetChains(): void {
+  chainsThisTick = 0;
+}
+
+/**
+ * Chain lightning from a point: strike the best enemy within `firstR` of (x, y) (marked first; ahead of (dirX, dirY) when
+ * that is not 0), then jump `jumps` more times, each to the best unstruck enemy within `jumpR` of the last. Each strike deals
+ * `dmg` (+mark bonus), shocks, lights burning ground under a burning body, and a frozen body sends the next jump twice as far.
+ * `skipUid` is never struck (the body the chain starts from). Returns how many it struck.
+ */
+export function chain(
+  s: SimState, x: number, y: number, firstR: number, jumps: number, jumpR: number, dmg: number,
+  dirX = 0, dirY = 0, skipUid = 0,
+): number {
+  const en = s.enemies, cg = config.gun;
+  chainFirstUid = 0;
+  if (chainsThisTick >= cg.chainsPerTick) return 0;
+  chainsThisTick++;
+  let cx = x, cy = y, struck = 0, range = firstR;
+  const total = Math.min(chainUid.length, cg.chainMax, jumps + 1);
+  for (let j = 0; j < total; j++) {
+    const n = queryEnemies(s, cx, cy, range, arcFound);
+    let best = -1, bestScore = Infinity;
+    for (let k = 0; k < n; k++) {
+      const e = arcFound[k]!;
+      if (en.dead[e]) continue;
+      const uid = en.uid[e]!;
+      if (uid === skipUid) continue;
+      let dup = false;
+      for (let q = 0; q < struck; q++) if (chainUid[q] === uid) { dup = true; break; }
+      if (dup) continue;
+      const dx = en.x[e]! - cx, dy = en.y[e]! - cy, d2 = dx * dx + dy * dy;
+      let score = d2 - (en.mark[e]! > 0 ? 1e4 : 0);
+      if (j === 0 && (dirX !== 0 || dirY !== 0)) {
+        const d = Math.sqrt(d2) || 1, ahead = (dx * dirX + dy * dirY) / d;
+        score += (1 - ahead) * range * range;
+      }
+      if (score < bestScore) { bestScore = score; best = e; }
+    }
+    if (best < 0) break;
+    chainUid[struck++] = en.uid[best]!;
+    if (j === 0) chainFirstUid = en.uid[best]!;
+    const ex = en.x[best]!, ey = en.y[best]!;
+    emit(s.events, Ev.Arc, cx, cy, ex, ey);
+    const burning = en.burn[best]! > 0, frozen = isFrozen(s, best);
+    const killed = damageEnemy(s, best, dmg * (en.mark[best]! > 0 ? 1 + cg.markBonus : 1), 0, 0, -1);
+    if (!killed) applyStatus(s, best, Element.Shock, 1);
+    if (burning && s.zones.n < cg.zoneSoftCap)
+      spawnZone(s, ZoneKind.Fire, Team.HurtsEnemies, ex, ey, cg.arcFireR, 0, cg.arcFireTime, cg.burnDps * 0.5, Element.Burn);
+    cx = ex; cy = ey;
+    range = frozen ? jumpR * 2 : jumpR;
+  }
+  return struck;
 }
 
 /** Spread a mark from `e` to the enemies near it (a crit on a marked enemy). */
@@ -157,7 +219,11 @@ let groundT = 0;
 /** Ticks every status, writes `slow` and `stun`, bursts queued steam, lets burning ground light what stands in it. */
 export function updateStatus(s: SimState, dt: number): void {
   const en = s.enemies, cg = config.gun, freezeAt = cg.chillStacksToFreeze;
-  for (let q = 0; q < steamN; q++) blast(s, steamX[q]!, steamY[q]!, cg.steamR, cg.steamDmg, Element.None, false);
+  const sm = gunX(s.gun).steamMult;
+  for (let q = 0; q < steamN; q++) {
+    emit(s.events, Ev.Nova, steamX[q]!, steamY[q]!, cg.steamR * sm, -1);
+    blast(s, steamX[q]!, steamY[q]!, cg.steamR * sm, cg.steamDmg * sm, Element.None, false);
+  }
   steamN = 0;
 
   groundT += dt;

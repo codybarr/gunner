@@ -6,6 +6,8 @@ import { newShotId, spawnBullet } from "./bullets";
 import { gunX, resetGunX } from "./extra";
 import { hookCtx, runOnEmpty, runOnReloadEnd, runOnReloadStart, runOnTick } from "./hooks";
 import { HALLMARKS } from "./parts";
+import { resetChains } from "../status";
+import { updateGunZones } from "./weapons";
 
 const HOOK_KEYS = [
   "onTick", "onFire", "onBullet", "onDamage", "onHit", "onKill", "onWall", "onEnd",
@@ -118,6 +120,13 @@ function struck(gun: Gun, h: Hallmark): boolean {
   return true;
 }
 
+/** True while the hallmark `id` is struck. Allocation-free. */
+export function hasHallmark(gun: Gun, id: string): boolean {
+  const h = gun.hallmarks;
+  for (let i = 0; i < h.length; i++) if (h[i]!.id === id) return true;
+  return false;
+}
+
 /** Hallmark ids struck now. */
 export function hallmarkIds(gun: Gun): string[] {
   return gun.hallmarks.map((h) => h.id);
@@ -150,6 +159,20 @@ function overheat(s: SimState): void {
   gun.reloadT = st.reload;
   emit(s.events, Ev.ReloadStart, s.player.x, s.player.y, st.reload);
   runOnReloadStart(s, 0);
+}
+
+/**
+ * The gun locks for `seconds` as if reloading (an overdrive vent): ReloadStart, the magazine parts' onReloadStart,
+ * and a full magazine when it ends.
+ */
+export function lockAndReload(s: SimState, seconds: number): void {
+  const gun = s.gun;
+  if (gun.reloadT > 0) return;
+  gun.burstLeft = 0;
+  gun.charge = 0;
+  gun.reloadT = Math.max(0.05, seconds);
+  emit(s.events, Ev.ReloadStart, s.player.x, s.player.y, gun.reloadT);
+  runOnReloadStart(s, gun.ammo);
 }
 
 /** Bullets for `shot` (already edited by onFire), each run through onBullet. Returns how many spawned. */
@@ -270,6 +293,8 @@ function dryFire(s: SimState): void {
 /** Trigger, magazine, reload, heat; spawns bullets; onTick hooks. */
 export function updateGun(s: SimState, dt: number): void {
   const gun = s.gun, st = gun.stats, p = s.player, input = s.input, x = gunX(gun);
+  resetChains();
+  updateGunZones(s, dt);
   runOnTick(s, dt);
   if (gun.cooldown > 0) gun.cooldown = Math.max(0, gun.cooldown - dt);
   sinceShot += dt;

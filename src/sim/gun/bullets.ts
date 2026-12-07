@@ -16,10 +16,29 @@ import { blast } from "./blast";
 import { gunX } from "./extra";
 import { runOnDamage, runOnEnd, runOnHit, runOnWall } from "./hooks";
 
-/** Private bullet bit (the contract's BF stops at bit 12): on-hit effects run twice (Last Word). Not inherited. */
+// Private bullet bits (the contract's BF stops at bit 12).
+/** on-hit effects run twice. Not inherited. */
 export const XF_TWICE = 1 << 20;
+/** a rail: resolved in one sweep along its line the tick it is born, then gone (Thunder Rail, Capacitor) */
+export const XF_RAIL = 1 << 21;
+/** circles the player: radius in tx, phase in ty, kind in aux (orbit saws, the drone, the ghost gun) */
+export const XF_ORBIT = 1 << 22;
+/** touches nothing: drawn only (the drone, the ghost gun) */
+export const XF_GHOST = 1 << 23;
+/** seeks hard (cfg.seekTurn), marked enemies first (rockets, bees) */
+export const XF_SEEK = 1 << 24;
+/** speeds up as it flies (rockets) */
+export const XF_ACCEL = 1 << 25;
+/** slows as it flies (flames, bomblets) */
+export const XF_DRAG = 1 << 26;
+/** hits at most every cfg.grindEvery, and the same body again after cfg.grindRehit (saws, flames) */
+export const XF_GRIND = 1 << 27;
+/** its blast uses aux as the radius and dmg as the damage (mines, shells, rockets that carry their own size) */
+export const XF_RADIUS = 1 << 28;
 /** Bits a child never inherits. */
-const NOT_INHERITED = BF.Hanging | BF.Bell | BF.Crit | BF.Lob | XF_TWICE;
+const NOT_INHERITED = BF.Hanging | BF.Bell | BF.Crit | BF.Lob | XF_TWICE | XF_ORBIT | XF_GHOST | XF_RADIUS;
+/** Orbiter kinds (aux of an XF_ORBIT bullet). */
+export const Orbit = { Saw: 1, Drone: 2, Ghost: 3, TempSaw: 4 } as const;
 
 const hit = { x: 0, y: 0, nx: 0, ny: 0 };
 const found = new Int32Array(512);
@@ -132,8 +151,8 @@ export function endBullet(s: SimState, i: number, why: 0 | 1 | 2): void {
   if (!(f & BF.NoHooks)) runOnEnd(s, i, why);
   if (f & BF.BlastOnEnd) {
     const cg = config.gun;
-    const lob = (f & BF.Lob) !== 0;
-    blast(s, b.x[i]!, b.y[i]!, lob ? b.aux[i]! : cg.blastR, lob ? b.dmg[i]! : b.dmg[i]! * cg.blastDmg, b.element[i]!, true);
+    const own = (f & (BF.Lob | XF_RADIUS)) !== 0;
+    blast(s, b.x[i]!, b.y[i]!, own ? b.aux[i]! : cg.blastR, own ? b.dmg[i]! : b.dmg[i]! * cg.blastDmg, b.element[i]!, true);
   }
 }
 
@@ -165,6 +184,7 @@ function hitEnemy(s: SimState, i: number, e: number): boolean {
   if (shocked) en.shock[e] = 0;
   emit(s.events, Ev.BulletHit, b.x[i]!, b.y[i]!, dmg, crit ? 1 : 0);
   b.lastHit[i] = en.uid[e]!;
+  b.hitT[i] = b.age[i]!;
   const sp = Math.hypot(b.vx[i]!, b.vy[i]!) || 1;
   const kb = st.knockback * (f & BF.Bell ? 2 : 1) * (f & BF.Child ? 0.4 : 1);
   const killed = damageEnemy(s, e, dmg, (b.vx[i]! / sp) * kb, (b.vy[i]! / sp) * kb, i);
@@ -218,13 +238,14 @@ function steerHoming(s: SimState, i: number, dt: number): void {
   if ((s.tick + i) % cg.homingRetarget === 0) {
     const x = b.x[i]!, y = b.y[i]!;
     // prefer a marked enemy in range, else the nearest
-    let t = -1, bestD = cg.homingRange * cg.homingRange;
+    const range = b.flags[i]! & XF_SEEK ? cg.seekRange : cg.homingRange;
+    let t = -1, bestD = range * range;
     for (let j = 0; j < en.n; j++) {
       if (en.dead[j] || en.mark[j]! <= 0) continue;
       const dx = en.x[j]! - x, dy = en.y[j]! - y, d = dx * dx + dy * dy;
       if (d < bestD) { bestD = d; t = j; }
     }
-    if (t < 0) t = nearestEnemy(s, x, y, cg.homingRange);
+    if (t < 0) t = nearestEnemy(s, x, y, range);
     if (t >= 0 && en.uid[t] !== b.lastHit[i]) { b.tx[i] = en.x[t]!; b.ty[i] = en.y[t]!; }
     else { b.tx[i] = 0; b.ty[i] = 0; }
   }
@@ -235,9 +256,53 @@ function steerHoming(s: SimState, i: number, dt: number): void {
   const cur = Math.atan2(vy, vx);
   let d = want - cur;
   if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
-  const maxTurn = Math.max(s.gun.stats.homing, 3) * dt;
+  const maxTurn = (b.flags[i]! & XF_SEEK ? Math.max(cg.seekTurn, s.gun.stats.homing) : Math.max(s.gun.stats.homing, 3)) * dt;
   const a = cur + (d > maxTurn ? maxTurn : d < -maxTurn ? -maxTurn : d);
   b.vx[i] = Math.cos(a) * sp; b.vy[i] = Math.sin(a) * sp;
+}
+
+const railSeen = new Uint32Array(128);
+
+/**
+ * A rail: the whole flight in one sweep. Walk the line to the first wall (or the range), striking every body on it once,
+ * through the full hit pipeline (so a rail splits, burns, arcs like any bullet); emit the beam; end where it stopped.
+ */
+function railSweep(s: SimState, i: number): void {
+  const b = s.bullets, en = s.enemies, cg = config.gun;
+  const x0 = b.x[i]!, y0 = b.y[i]!, vx = b.vx[i]!, vy = b.vy[i]!, sp = Math.hypot(vx, vy) || 1;
+  const dx = vx / sp, dy = vy / sp;
+  let len = Math.max(0.5, b.life[i]! * sp);
+  let wall = false;
+  if (castTiles(s.floor, x0, y0, x0 + dx * len, y0 + dy * len, hit)) { len = Math.hypot(hit.x - x0, hit.y - y0); wall = true; }
+  const r = Math.max(0.15, b.r[i]!), step = Math.max(0.1, cg.railStep), maxHits = Math.min(railSeen.length, cg.railMaxHits);
+  let seen = 0, stopped = false;
+  for (let t = 0; t <= len + 1e-3 && !stopped; t += step) {
+    const px = x0 + dx * Math.min(t, len), py = y0 + dy * Math.min(t, len);
+    const n = queryEnemies(s, px, py, r, found);
+    for (let k = 0; k < n; k++) {
+      const e = found[k]!;
+      if (en.dead[e]) continue;
+      const uid = en.uid[e]!;
+      let dup = false;
+      for (let q = 0; q < seen; q++) if (railSeen[q] === uid) { dup = true; break; }
+      if (dup) continue;
+      if (seen >= maxHits) { stopped = true; break; }
+      railSeen[seen++] = uid;
+      b.x[i] = px; b.y[i] = py;
+      if (hitEnemy(s, i, e)) { stopped = true; len = t; break; }
+    }
+  }
+  if (b.dead[i]) { emit(s.events, Ev.Beam, x0, y0, Math.atan2(dy, dx), len); return; }
+  b.x[i] = x0 + dx * (len - 0.05); b.y[i] = y0 + dy * (len - 0.05);
+  emit(s.events, Ev.Beam, x0, y0, Math.atan2(dy, dx), len);
+  if (wall) emit(s.events, Ev.BulletWall, b.x[i]!, b.y[i]!, Math.atan2(hit.ny, hit.nx));
+  endBullet(s, i, wall ? 0 : 1);
+}
+
+/** Orbit spin (rad/s) for an orbiter kind. */
+function orbitSpin(kind: number): number {
+  const cg = config.gun;
+  return kind === Orbit.Drone ? cg.droneSpin : kind === Orbit.Ghost ? cg.secondSpin : cg.sawOrbitSpin;
 }
 
 /** Move every bullet; walls; bodies; flag behaviours; range. */
@@ -245,7 +310,7 @@ function steerHoming(s: SimState, i: number, dt: number): void {
 export const HOOK_ALPHA = 0.604;
 
 export function updateBullets(s: SimState, dt: number): void {
-  const b = s.bullets, en = s.enemies, f = s.floor, p = s.player, st = s.gun.stats;
+  const b = s.bullets, en = s.enemies, f = s.floor, p = s.player, st = s.gun.stats, cg = config.gun;
   // bullets spawned during this pass (children, shards) are moved from the next tick
   const n0 = b.n;
   for (let i = 0; i < n0; i++) {
@@ -256,6 +321,27 @@ export function updateBullets(s: SimState, dt: number): void {
     if (fl & BF.Lob) {
       b.x[i]! += b.vx[i]! * dt; b.y[i]! += b.vy[i]! * dt;
       if (b.life[i]! <= 0) { b.x[i] = b.tx[i]!; b.y[i] = b.ty[i]!; endBullet(s, i, 1); }
+      continue;
+    }
+    if (fl & XF_RAIL) { railSweep(s, i); continue; }
+    if (fl & XF_ORBIT) {
+      if (b.life[i]! <= 0) { b.dead[i] = 1; continue; }
+      const ph = b.ty[i]! + orbitSpin(b.aux[i]! | 0) * dt, rad = b.tx[i]!;
+      b.ty[i] = ph;
+      const ox = p.x + Math.cos(ph) * rad, oy = p.y + Math.sin(ph) * rad * 0.8;
+      b.vx[i] = (ox - b.x[i]!) / dt; b.vy[i] = (oy - b.y[i]!) / dt;
+      b.x[i] = ox; b.y[i] = oy;
+      if (fl & XF_GHOST) continue;
+      if (b.age[i]! - b.hitT[i]! < cg.grindEvery) continue;
+      if (b.age[i]! - b.hitT[i]! > cg.grindRehit) b.lastHit[i] = 0;
+      const n = queryEnemies(s, ox, oy, b.r[i]!, found);
+      for (let k = 0; k < n; k++) {
+        const e = found[k]!;
+        if (en.dead[e] || en.uid[e] === b.lastHit[i]) continue;
+        hitEnemy(s, i, e);
+        b.pierce[i] = 100;   // an orbiter never wears out
+        break;
+      }
       continue;
     }
     if (fl & BF.Hanging) {
@@ -275,7 +361,12 @@ export function updateBullets(s: SimState, dt: number): void {
       } else endBullet(s, i, 1);
       continue;
     }
-    if (fl & BF.Homing) steerHoming(s, i, dt);
+    if (fl & (BF.Homing | XF_SEEK)) steerHoming(s, i, dt);
+    if (fl & XF_ACCEL) {
+      const v = Math.hypot(b.vx[i]!, b.vy[i]!), top = Math.min(cg.accelTop, st.bulletSpeed * cg.accelMax);
+      if (v < top && v > 0) { const k = Math.min(top / v, 1 + cg.accelRate * dt); b.vx[i]! *= k; b.vy[i]! *= k; }
+    }
+    if (fl & XF_DRAG) { const k = Math.max(0, 1 - cg.flameDrag * dt); b.vx[i]! *= k; b.vy[i]! *= k; }
     if (fl & BF.Return) {
       // a teardrop: nearly straight out, a hard turn at the far end, nearly straight home. The turn rate goes as
       // sin²(πu) over the bullet's life u ∈ [0, 1] and totals π + 2·HOOK_ALPHA (it leaves HOOK_ALPHA off the aim)
@@ -312,11 +403,17 @@ export function updateBullets(s: SimState, dt: number): void {
       if (dx * dx + dy * dy < rr * rr) { damagePlayer(s, 1, nx, ny); b.dead[i] = 1; }
       continue;
     }
+    if (fl & XF_GRIND) {
+      const since = b.age[i]! - b.hitT[i]!;
+      if (b.hitT[i]! > 0 && since < cg.grindEvery) continue;
+      if (since > cg.grindRehit) b.lastHit[i] = 0;
+    }
     const n = queryEnemies(s, nx, ny, r, found);
     for (let k = 0; k < n; k++) {
       const e = found[k]!;
       if (en.dead[e] || en.uid[e] === b.lastHit[i]) continue;
       if (hitEnemy(s, i, e)) break;
+      if (fl & XF_GRIND) break;
     }
   }
 }
