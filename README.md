@@ -7,9 +7,12 @@ A top-down rogue-lite gun game in the ink & cel style. Design: `docs/design.md`.
 
 ```sh
 bun install
-bun run dev                 # http://localhost:3000/  (PORT=3001 for another port)
+mise run start              # background via pitchfork → http://localhost:4317/ and the LAN
+mise run status             # every URL it serves (local, LAN, tailscale)
+mise run stop
+mise run dev                # same server in the foreground
 bun check && bun test
-bun run smoke -- --url "http://localhost:3000/?autostart=1&bot=1&seed=7" --out shots
+bun run smoke -- --url "http://localhost:4317/?autostart=1&bot=1&seed=7" --out shots
 bun run bench               # alone on the machine
 ```
 

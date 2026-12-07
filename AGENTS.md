@@ -55,8 +55,9 @@ regression.
   asks. Agents in parallel worktrees merge back into `master` when done. Conventional Commits;
   no Claude attribution in commits.
 * Bun + TypeScript strict. `bun check` and `bun test` pass before anything is called done.
-* Dev server: `bun run dev` (`bun --hot server.ts`, port 3000; `PORT=3001 bun --hot server.ts`
-  for your own).
+* Dev server: `mise run start` (pitchfork daemon `brass`, `bun --hot`, port 4317, on the LAN);
+  `mise run status` lists its URLs. Don't restart it for code changes. Agents testing on their
+  own use `PORT=3001 bun --hot server.ts` (3001-3005) and stop it afterwards.
 * **The simulation never imports the DOM or three.js.** `src/sim/**`, `src/meta/**` and
   `src/game.ts` are plain TypeScript; the renderer and UI only read state.
 * **Rules are tested with `bun test`**, headless (`tests/helpers.ts`: `makeGame`, `runTicks`).
