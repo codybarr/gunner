@@ -7,7 +7,7 @@ export function launchBrowser(): Promise<Browser> {
   return chromium.launch({
     ...(LINUX ? { executablePath: process.env.CHROMIUM ?? "/usr/sbin/chromium" } : { channel: "chrome" }),
     headless: true,
-    args: [...(LINUX ? [] : ["--use-angle=metal"]), "--enable-gpu", "--ignore-gpu-blocklist"],
+    args: [...(LINUX ? [] : ["--use-angle=metal"]), "--enable-gpu", "--ignore-gpu-blocklist", "--enable-precise-memory-info"],
   });
 }
 
