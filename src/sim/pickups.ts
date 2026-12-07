@@ -1,41 +1,45 @@
+// Brass and life pips: they burst from a kill, drift, fly to the player inside pickupRadius, and are collected.
 import { emit } from "../core/events";
 import { alloc } from "../core/pools";
 import { Ev, PickupKind, type SimState } from "../core/types";
 import { config } from "../config";
-import { hookCtx } from "./gun/hooks";
+import { moveCircle } from "./floor/tiles";
+import { runOnPickup } from "./gun/hooks";
+
+const pos = { x: 0, y: 0 };
 
 export function spawnPickup(s: SimState, kind: number, x: number, y: number, value: number): number {
   const p = s.pickups, i = alloc(p);
   if (i < 0) return -1;
   const rng = s.rng.drops;
   p.kind[i] = kind; p.x[i] = x; p.y[i] = y; p.value[i] = value;
-  p.vx[i] = rng.range(-2, 2); p.vy[i] = rng.range(-2, 2);
+  p.vx[i] = rng.range(-2.5, 2.5); p.vy[i] = rng.range(-2.5, 2.5);
   return i;
 }
 
-/** STUB (B): drift, magnet inside pickupRadius, collect on touch. */
+/** Drift, magnet inside pickupRadius, collect on touch, fade after pickupLife. */
 export function updatePickups(s: SimState, dt: number): void {
-  const p = s.pickups, pl = s.player, R = config.player.pickupRadius;
+  const p = s.pickups, pl = s.player, cp = config.player, R = cp.pickupRadius;
+  const friction = Math.exp(-4 * dt);
   for (let i = 0; i < p.n; i++) {
     if (p.dead[i]) continue;
     p.age[i]! += dt;
+    if (p.age[i]! > cp.pickupLife) { p.dead[i] = 1; continue; }
     const dx = pl.x - p.x[i]!, dy = pl.y - p.y[i]!, d = Math.hypot(dx, dy);
-    if (d < pl.r + 0.3) {
+    if (pl.hp > 0 && d < pl.r + 0.3) {
       const kind = p.kind[i]!, value = p.value[i]!;
       if (kind === PickupKind.Brass) s.run.brass += value;
       else if (kind === PickupKind.Pip) pl.hp = Math.min(pl.maxHp, pl.hp + value);
       emit(s.events, Ev.Pickup, p.x[i]!, p.y[i]!, kind, value);
-      const l = s.gun.hooks.onPickup;
-      if (l.length > 0) {
-        const c = hookCtx(s);
-        for (let k = 0; k < l.length; k++) { const h = l[k]!; c.mem = h.mem; h.fn(c, kind, value); }
-      }
       p.dead[i] = 1;
+      runOnPickup(s, kind, value);
       continue;
     }
-    if (d < R && d > 0) { p.vx[i] = (dx / d) * 12; p.vy[i] = (dy / d) * 12; }
-    else { const k = Math.exp(-4 * dt); p.vx[i]! *= k; p.vy[i]! *= k; }
-    p.x[i]! += p.vx[i]! * dt;
-    p.y[i]! += p.vy[i]! * dt;
+    if (pl.hp > 0 && d < R && d > 0) { p.vx[i] = (dx / d) * cp.magnetSpeed; p.vy[i] = (dy / d) * cp.magnetSpeed; }
+    else { p.vx[i]! *= friction; p.vy[i]! *= friction; }
+    if (Math.abs(p.vx[i]!) + Math.abs(p.vy[i]!) < 0.02) continue;
+    pos.x = p.x[i]!; pos.y = p.y[i]!;
+    moveCircle(s.floor, pos, p.vx[i]! * dt, p.vy[i]! * dt, 0.12);
+    p.x[i] = pos.x; p.y[i] = pos.y;
   }
 }

@@ -1,24 +1,30 @@
-// STUB (B): three placeholder parts in three slots. B replaces these with the spike's 24 parts, one file per slot.
-import type { Hallmark, Part, PartId } from "../../../core/types";
+// Every part, by slot (one file per slot), and the hallmarks.
+import type { Part, PartId } from "../../../core/types";
+import { ACTIONS } from "./action";
+import { BARRELS } from "./barrel";
+import { CHARMS } from "./charm";
+import { GRIPS } from "./grip";
+import { MAGAZINES } from "./magazine";
+import { MUZZLES } from "./muzzle";
+import { ROUNDS } from "./round";
+import { SIGHTS } from "./sight";
+
+export { HALLMARKS } from "./hallmarks";
 
 export const PARTS: readonly Part[] = [
-  {
-    id: "placeholder-barrel", name: "Placeholder Barrel", slot: "barrel", rarity: "stock", tags: ["multi"],
-    does: "Three pellets in a fan.", cost: "Each does 60%.",
-    stats(g) { g.pellets = 3; g.fan = 0.3; g.damage *= 0.6; },
-  },
-  {
-    id: "placeholder-magazine", name: "Placeholder Magazine", slot: "magazine", rarity: "stock", tags: ["reload"],
-    does: "Twice the rounds.", cost: "Reload takes half as long again.",
-    stats(g) { g.mag *= 2; g.reload *= 1.5; },
-  },
-  {
-    id: "placeholder-round", name: "Placeholder Round", slot: "round", rarity: "tooled", tags: ["burn"],
-    does: "Hits set enemies burning.", cost: "Less damage up front.",
-    stats(g) { g.element = 1; g.elementPower = 1; g.damage *= 0.8; },
-  },
+  ...BARRELS, ...ACTIONS, ...MAGAZINES, ...ROUNDS, ...MUZZLES, ...SIGHTS, ...GRIPS, ...CHARMS,
 ];
 
 export const PART_BY_ID: Readonly<Record<PartId, Part | undefined>> = Object.fromEntries(PARTS.map((p) => [p.id, p]));
 
-export const HALLMARKS: readonly Hallmark[] = [];
+/** The spike's 24 (docs/spike-plan.md, "B"): three per slot. The rest are the stretch parts. */
+export const SPIKE_PARTS: readonly PartId[] = [
+  "scattermouth", "longbore", "twinned-barrel",
+  "fan-hammer", "three-tap", "slow-hand",
+  "drum", "thrown-mag", "last-word",
+  "cinder-rounds", "galvanic-rounds", "seedshot",
+  "ricochet-crown", "whistler", "blast-cap",
+  "bead-of-calm", "crowd-reader", "soot-mark",
+  "slide-grip", "kicker-stock", "knuckle-guard",
+  "bell-charm", "second-hand", "glass-charm",
+];
