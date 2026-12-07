@@ -1,5 +1,6 @@
-// The UI: the HUD in play, and the bench, death and smithy screens over it. DOM only; reads the game, and
-// changes it only through the Game interface. Writes to the DOM at ≤ config.meta.hudHz, and only on change.
+// The UI: the HUD in play, and the title, bench, death and smithy screens over it. Canvas-drawn in the neon-soot
+// style (style mock B), with transparent DOM buttons for every action. Reads the game, and changes it only through
+// the Game interface. Redraws at ≤ config.meta.hudHz, and only what changed.
 import { SLOTS, type Game, type Slot, type Ui } from "../core/types";
 import { config } from "../config";
 import { createHud } from "./hud";
@@ -11,21 +12,26 @@ export function createUi(root: HTMLElement, game: Game): Ui {
   layer.className = "screen";
   root.append(hud.el, layer);
 
+  // the title is shown once, when the game opens at the smithy (?notitle=1 skips it)
+  const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
+  let title = game.screen === "smith" && q.get("notitle") !== "1" && q.get("gunsheet") !== "1";
+
   let acc = Infinity;
   let lastKey: string | null = null;
   let lastMode = "";
 
   function render(g: Game): void {
-    const mode = g.screen === "smith" ? "smith" : g.s.run.phase;
+    if (title && g.screen !== "smith") title = false;
+    const mode = g.screen === "smith" ? (title ? "title" : "smith") : g.s.run.phase;
     if (mode !== lastMode) {
       lastMode = mode;
-      root.dataset.mode = mode; // CSS hides the HUD at the smithy
+      root.dataset.mode = mode; // CSS shows the HUD only in play
     }
-    if (g.screen === "run") hud.update(g);
-    const key = screenKey(g);
+    if (g.screen === "run" && g.s.run.phase === "play") hud.update(g);
+    const key = screenKey(g, title);
     if (key !== lastKey) {
       lastKey = key;
-      layer.innerHTML = key ? buildScreen(g) : "";
+      layer.innerHTML = key ? buildScreen(g, title) : "";
       layer.classList.toggle("on", key !== "");
     }
   }
@@ -48,6 +54,7 @@ export function createUi(root: HTMLElement, game: Game): Ui {
       case "reroll": act(() => { game.reroll(); }); break;
       case "smith": act(() => game.toSmith()); break;
       case "climb": act(() => game.startRun()); break;
+      case "title-smith": act(() => { title = false; }); break;
       case "fit": if (valid && t.dataset.id) act(() => { game.fit(slot, t.dataset.id!); }); break;
       case "clear": if (valid) act(() => { game.fit(slot, null); }); break;
     }
