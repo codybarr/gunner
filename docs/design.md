@@ -618,30 +618,29 @@ Take the mechanic, never the names, characters, guns, art or UI (see `AGENTS.md`
 | Path of Exile | A build made round one item. |
 | Echoes (ours) | The house style and rules; the echo, which the Second Hand borrows. |
 
+## Decided by the user (2026-12-06)
+
+* **Proof bench every 3rd bench** (`meta.proofEvery = 3`).
+* **Only parts fitted for this run leave its pools.** Stamped but unfitted parts can still be
+  offered.
+* **Fitting limit starts at 2**, growing to 4 of 8 from bosses (start with this, revisit after
+  play).
+* **Replace, don't stack:** one part per slot; a new part replaces the old.
+* **Run length:** nine floors in three acts, as proposed. Whether there's an endless climb
+  after the crown is still open; decide after playing.
+* **Vermilion stays** as the one danger colour beside the brass accent.
+
 ## Open questions (the user's call)
 
-1. **How many benches to a proof bench?** Proposed: every 3rd (`meta.proofEvery`), tied to
-   the act boss. Every 2nd is faster and looser; "the Nth bench across all runs" is also
-   possible but rewards dying early.
-2. **Which unlocked parts leave the pool?** Proposed: only those fitted for this run. The
-   strict reading (every stamped part, fitted or not) shrinks the pool faster and needs the
-   thin-pool rules much sooner.
-3. **The fitting limit.** Proposed: 2 at first, up to 4 of 8, earned from bosses. Could be
-   "everything you've stamped", which makes late saves start as finished guns.
-4. **Replace or stack?** Proposed: one part per slot, and a new part replaces the old.
-   Stacking is wilder and much harder to keep readable and inside the frame budget.
-5. **Run length and the end.** Proposed: nine floors in three acts, about 40 minutes, with a
-   crown to reach. Is there an endless climb after it? Harder repeats?
-6. **What a master's bench gives** once everything is stamped (a fifth fitting, a temper
+1. **Run end:** an endless climb or harder repeats after the crown?
+2. **What a master's bench gives** once everything is stamped (a fifth fitting, a temper
    that lasts, looks for the gun).
-7. **Vermilion as a second colour.** It breaks "one bright accent" for the sake of reading
-   danger. The alternative is brass for everything bright and danger shown by shape alone.
-8. **The setting and the title.** The Flue, soot hordes and "Brass & Soot" are proposals.
-9. **Brass.** Proposed: rerolls only. A shop, or spending brass at the smithy, is a bigger
+3. **The setting and the title.** The Flue, soot hordes and "Brass & Soot" are proposals.
+4. **Brass.** Proposed: rerolls only. A shop, or spending brass at the smithy, is a bigger
    meta game and a different one.
-10. **Controller and touch.** Proposed: keyboard and mouse first; twin-stick later.
-11. **Sound.** Echoes synthesises its sound. A gun game lives on its gun's sound, and it's
-    out of the spike.
+5. **Controller and touch.** Proposed: keyboard and mouse first; twin-stick later.
+6. **Sound.** Echoes synthesises its sound. A gun game lives on its gun's sound, and it's
+   out of the spike.
 
 ## Building these ideas
 
