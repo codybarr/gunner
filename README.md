@@ -48,7 +48,7 @@ Seedshot + Tesla Coil + Strike Caller + Mine Spurs + Tesla Halo) measured 0.41 m
 | Worst frame after the first second | ≤ 33 ms | 16.8 ms | 16.8 ms (0 over 33) |
 | Simulation (JS) | ≤ 4 ms | 0.31 ms median, 0.41 worst | 0.36 ms median, 0.48 worst |
 | Render (CPU submit + GPU, forced readback) | ≤ 4 ms | 0.17 ms | 0.16 ms |
-| Draw calls | ≤ 16 | 6 | 7 at most |
+| Draw calls | ≤ 16 | 8 | 8 at most |
 | JS heap over 30 s | flat or slow saw-tooth (< 1 MB/s) | +0.02 MB/s, saw-tooth 9–13 MB | +0.03 MB/s, saw-tooth 10–13 MB |
 
 The frame is vsync-bound: every budget has about 10× headroom on this machine.

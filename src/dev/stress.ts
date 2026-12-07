@@ -60,7 +60,8 @@ export function fillStress(s: SimState): void {
     spawnEnemy(s, rng.int(4) as (typeof EnemyKind)[keyof typeof EnemyKind], at.x, at.y, false);
   }
   while (s.bullets.n < BULLETS) {
-    const b = spawnBullet(s, f.w / 2 + rng.range(-8, 8), f.h / 2 + rng.range(-6, 6), rng.range(0, Math.PI * 2), 10, 0, BF.NoHooks, 0);
+    // round the player, so the bullets are on screen and the bench pays for drawing them
+    const b = spawnBullet(s, p.x + rng.range(-8, 8), p.y + rng.range(-5, 5), rng.range(0, Math.PI * 2), 10, 0, BF.NoHooks, 0);
     if (b < 0) break;
     s.bullets.bounce[b] = 100;
     s.bullets.pierce[b] = 100;
