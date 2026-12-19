@@ -16,6 +16,21 @@ bun run smoke -- --url "http://localhost:4317/?autostart=1&bot=1&seed=7" --out s
 bun run bench               # alone on the machine
 ```
 
+## Hosting
+
+The production game at [gunner.codybarr.dev](https://gunner.codybarr.dev) is an assets-only
+Cloudflare Worker managed by `alchemy.run.ts`. The `/mock` pages stay on the dev server.
+
+```sh
+bun run build                    # build the game into dist/
+bunx alchemy login               # one-time Cloudflare login (select the codybarr.dev account)
+mise run deploy --dry-run        # preview the production plan
+mise run deploy                  # deploy prod; prompts before applying
+mise run deploy -s live_$USER     # preview on workers.dev without touching the custom domain
+```
+
+Alchemy stores per-stage deploy state locally in `.alchemy/`. Keep it for future deploys.
+
 ## Query flags
 
 | Flag | Does |

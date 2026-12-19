@@ -10,9 +10,22 @@
     "test": "bun test",
     "smoke": "bun scripts/smoke.ts",
     "bench": "bun scripts/bench.ts",
-    "e2e": "bun scripts/e2e.ts"
+    "e2e": "bun scripts/e2e.ts",
+    "build": "bun scripts/build.ts",
+    "deploy": "alchemy deploy",
+    "deploy:prod": "alchemy deploy --stage prod",
+    "destroy": "alchemy destroy"
   },
   "dependencies": { "lil-gui": "^0.21.0", "three": "^0.187.0" },
-  "devDependencies": { "@types/bun": "latest", "@types/three": "^0.187.0", "playwright-core": "^1.65.2" },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/platform-bun": "~4.2.0",
+    "@effect/platform-node": "~4.2.0",
+    "@types/bun": "latest",
+    "@types/three": "^0.187.0",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "~4.2.0",
+    "playwright-core": "^1.65.2"
+  },
   "peerDependencies": { "typescript": "^7" }
 }

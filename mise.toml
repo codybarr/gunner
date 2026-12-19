@@ -21,3 +21,16 @@ run = "pitchfork stop brass"
 [tasks.status]
 description = "Show whether the dev server is running and every URL it serves (localhost and LAN)"
 run = "bun scripts/status.ts"
+
+[tasks.build]
+description = "Build the production game into dist/"
+run = "bun scripts/build.ts"
+
+[tasks.deploy]
+description = "Deploy to Cloudflare with Alchemy (prod → https://gunner.codybarr.dev)"
+usage = '''
+flag "-s --stage <stage>" default="prod" help="Use a non-prod stage for a workers.dev preview"
+flag "-y --yes" help="Deploy without asking to confirm the plan"
+flag "--dry-run" help="Show the plan only, change nothing"
+'''
+run = 'bun run deploy --stage "$usage_stage" ${usage_yes:+--yes} ${usage_dry_run:+--dry-run}'
