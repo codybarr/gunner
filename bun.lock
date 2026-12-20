@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "brass-and-soot",
+      "name": "gunner",
       "dependencies": {
         "lil-gui": "^0.21.0",
         "three": "^0.187.0",
