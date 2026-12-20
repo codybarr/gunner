@@ -1,4 +1,4 @@
-# Brass & Soot (spike)
+# Gunner (spike)
 
 A top-down rogue-lite gun game in the ink & cel style. Design: `docs/design.md`. Build plan:
 `docs/spike-plan.md`. House rules: `AGENTS.md`.

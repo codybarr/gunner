@@ -1,4 +1,4 @@
-// Neon soot: the title's painted backdrop and the "Brass & Soot" logo. From style mock B.
+// Neon soot: the title's painted backdrop and the "Gunner" logo. From style mock B.
 import { cityscape } from "./city";
 import { P, cel, hatch, poly, rng, speedLines, star, taper, text, type Ctx, type Pt } from "./kit";
 
@@ -43,22 +43,17 @@ export function logo(c: Ctx, x: number, y: number, s: number, t: number): void {
   c.restore();
   c.strokeStyle = P.ink; c.lineWidth = 9; c.stroke(burst);
 
-  text(c, "BRASS", 0, 0, 150, { fill: P.brass, hi: P.brassHi, shadow: P.ink, so: 13, ink: P.ink, lw: 11, weight: 36, skew: 0.2 });
-  // a hard shade band along the foot of the brass letters, and glints
-  c.save(); c.transform(1, 0, -0.2, 1, 0, 0); c.beginPath(); c.rect(-40, -34, 800, 60); c.clip(); c.transform(1, 0, 0.2, 1, 0, 0);
-  text(c, "BRASS", 0, 0, 150, { fill: P.brassShade, ink: null, weight: 36, skew: 0.2 });
+  // one word in brass, centred in the burst: soot wisps rising behind it, a hard shade band along its foot, glints
+  const gx = -69, gy = 140;
+  for (let i = 0; i < 9; i++) {
+    const wx = gx + 70 + i * 86, ph = t * 2.2 + i * 1.7, hgt = 60 + (i % 3) * 26;
+    taper(c, [[wx, gy - 120], [wx + Math.sin(ph) * 9, gy - 120 - hgt * 0.5], [wx + Math.sin(ph + 1.2) * 18, gy - 120 - hgt]], 26, P.ink, 0.02, 0.9);
+  }
+  text(c, "GUNNER", gx, gy, 150, { fill: P.brass, hi: P.brassHi, shadow: P.ink, so: 13, ink: P.ink, lw: 11, weight: 36, skew: 0.2 });
+  c.save(); c.transform(1, 0, -0.2, 1, 0, 0); c.beginPath(); c.rect(gx - 40, gy - 34, 1000, 60); c.clip(); c.transform(1, 0, 0.2, 1, 0, 0);
+  text(c, "GUNNER", gx, gy, 150, { fill: P.brassShade, ink: null, weight: 36, skew: 0.2 });
   c.restore();
   const gl = (Math.sin(t * 1.6) + 1) / 2;
-  c.fillStyle = P.white; c.fill(star(52, -138, 34 + gl * 16, 5, 4, 0)); c.fill(star(610, -92, 20 + (1 - gl) * 14, 4, 4, 0.2));
-
-  // soot wisps rising off SOOT
-  for (let i = 0; i < 7; i++) {
-    const wx = 250 + i * 66, ph = t * 2.2 + i * 1.7, hgt = 46 + (i % 3) * 22;
-    taper(c, [[wx, 62], [wx + Math.sin(ph) * 9, 62 - hgt * 0.5], [wx + Math.sin(ph + 1.2) * 18, 62 - hgt]], 24, P.ink, 0.02, 0.9);
-  }
-  text(c, "&", 108, 170, 84, { fill: P.cyan, hi: P.white, shadow: P.ink, so: 8, lw: 8, weight: 20, skew: 0.2 });
-  text(c, "SOOT", 236, 180, 124, { fill: "#1c0d38", hi: "#44208a", shadow: P.cyan, so: 10, ink: P.white, lw: 7, weight: 31, skew: 0.2 });
-  // drips
-  for (const [dx, dl] of [[282, 34], [404, 52], [520, 26], [662, 44]] as Pt[]) taper(c, [[dx, 186], [dx - 2, 186 + dl * 0.6], [dx - 3, 186 + dl]], 13, "#1c0d38", 0.02, 0.5);
+  c.fillStyle = P.white; c.fill(star(gx + 52, gy - 138, 34 + gl * 16, 5, 4, 0)); c.fill(star(gx + 760, gy - 92, 20 + (1 - gl) * 14, 4, 4, 0.2));
   c.restore();
 }

@@ -1,5 +1,5 @@
 // The title screen (style mock B's third view): the painted undercity and its tower, the horde massing, the
-// gunsmith, the "Brass & Soot" logo on its impact burst, and two slanted menu frames: CLIMB (data-action="climb",
+// gunsmith, the "Gunner" logo on its impact burst, and two slanted menu frames: CLIMB (data-action="climb",
 // straight into a run with whatever is fitted) and SMITHY (data-action="title-smith": on to the smithy).
 // Shown once, when the game opens at the smithy; index.ts takes it down on either choice.
 // With data-card on the element (scripts/og.ts) it is the share card instead: one still frame, no menu, the tagline
@@ -15,7 +15,7 @@ export function titleHtml(game: Game): string {
   setSceneGame(game);
   define("title-scene", TitleScene);
   return `<title-scene class="sheet title">
-<h1 class="sr">Brass &amp; Soot</h1>
+<h1 class="sr">Gunner</h1>
 <button class="zone" data-action="climb" data-i="0"><span class="sr">Climb</span></button>
 <button class="zone" data-action="title-smith" data-i="1"><span class="sr">Smithy</span></button>
 </title-scene>`;

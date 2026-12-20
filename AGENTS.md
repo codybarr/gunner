@@ -1,4 +1,4 @@
-# AGENTS.md: rules for anyone (human or agent) changing Brass & Soot
+# AGENTS.md: rules for anyone (human or agent) changing Gunner
 
 ## 1. Performance is a hard requirement: 60 fps, always
 

@@ -1,6 +1,6 @@
 # Design direction: the gun is the game
 
-Working title: **Brass & Soot** (not decided, see "Open questions").
+Title: **Gunner** (was the working title *Brass & Soot*).
 
 A top-down, two-dimensional rogue-lite gun game in the ink & cel style. You climb a
 procedural tower through hordes. You always start with the same plain pistol, and every
@@ -664,7 +664,7 @@ Take the mechanic, never the names, characters, guns, art or UI (see `AGENTS.md`
 1. **Run end:** an endless climb or harder repeats after the crown?
 2. **What a master's bench gives** once everything is stamped (a fifth fitting, a temper
    that lasts, looks for the gun).
-3. **The setting and the title.** The Flue, soot hordes and "Brass & Soot" are proposals.
+3. **The setting and the title.** The Flue and soot hordes are proposals; the title is settled as "Gunner".
 4. **Brass.** Proposed: rerolls only. A shop, or spending brass at the smithy, is a bigger
    meta game and a different one.
 5. **Controller and touch.** Proposed: keyboard and mouse first; twin-stick later.

@@ -10,4 +10,4 @@ const server = Bun.serve({
   routes: { "/": index, "/og.png": () => new Response(Bun.file(`${import.meta.dir}/public/og.png`)), "/mock": mocks, "/mock/a": mockA, "/mock/b": mockB, "/mock/c": mockC },
   development: process.env.NODE_ENV !== "production" && { hmr: false, console: true },
 });
-console.log(`Brass & Soot → http://localhost:${server.port}/`);
+console.log(`Gunner → http://localhost:${server.port}/`);
