@@ -26,6 +26,10 @@ run = "bun scripts/status.ts"
 description = "Build the production game into dist/"
 run = "bun scripts/build.ts"
 
+[tasks.og]
+description = "Regenerate public/og.png, the 1200x630 share card, from the title screen (headless browser, own server)"
+run = "bun scripts/og.ts"
+
 [tasks.deploy]
 description = "Deploy to Cloudflare with Alchemy (prod → https://gunner.codybarr.dev)"
 usage = '''

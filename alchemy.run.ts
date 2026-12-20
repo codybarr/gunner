@@ -16,10 +16,11 @@ export default Alchemy.Stack(
       command: "bun scripts/build.ts",
       outdir: "dist",
       domain: stage === "prod" ? "gunner.codybarr.dev" : undefined,
-      memo: { include: ["index.html", "src/**", "scripts/build.ts", "package.json", "bun.lock"] },
+      memo: { include: ["index.html", "src/**", "public/**", "scripts/build.ts", "package.json", "bun.lock"] },
       assets: {
-        // index.html uses Cloudflare's default revalidation; only hashed bundles are immutable.
-        headers: "/static/*\n  Cache-Control: public, max-age=31536000, immutable\n",
+        // index.html uses Cloudflare's default revalidation; only hashed bundles are immutable; link previews may keep
+        // the share card for a day.
+        headers: "/static/*\n  Cache-Control: public, max-age=31536000, immutable\n/og.png\n  Cache-Control: public, max-age=86400\n",
         htmlHandling: "auto-trailing-slash",
         notFoundHandling: "none",
       },

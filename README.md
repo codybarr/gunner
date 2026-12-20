@@ -27,6 +27,7 @@ bunx alchemy login               # one-time Cloudflare login (select the codybar
 mise run deploy --dry-run        # preview the production plan
 mise run deploy                  # deploy prod; prompts before applying
 mise run deploy -s live_$USER     # preview on workers.dev without touching the custom domain
+mise run og                      # regenerate public/og.png (the link-preview card) from the title screen
 ```
 
 Alchemy stores per-stage deploy state locally in `.alchemy/`. Keep it for future deploys.

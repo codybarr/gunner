@@ -2,6 +2,8 @@
 // gunsmith, the "Brass & Soot" logo on its impact burst, and two slanted menu frames: CLIMB (data-action="climb",
 // straight into a run with whatever is fitted) and SMITHY (data-action="title-smith": on to the smithy).
 // Shown once, when the game opens at the smithy; index.ts takes it down on either choice.
+// With data-card on the element (scripts/og.ts) it is the share card instead: one still frame, no menu, the tagline
+// set large where the menu was.
 import type { Game } from "../core/types";
 import { PARTS } from "../sim/gun/parts";
 import { Scene, define, setSceneGame } from "./scene";
@@ -20,6 +22,8 @@ export function titleHtml(game: Game): string {
 }
 
 const ITEMS = ["CLIMB", "SMITHY"];
+/** the moment of the animation the share card freezes on */
+const CARD_T = 2.4;
 
 class TitleScene extends Scene {
   private hot = 0;
@@ -51,7 +55,8 @@ class TitleScene extends Scene {
   }
 
   protected draw(c: Ctx): void {
-    const W = this.W, H = this.H, t = this.t, m = this.game.meta;
+    const card = this.dataset.card !== undefined;
+    const W = this.W, H = this.H, t = card ? CARD_T : this.t, m = this.game.meta;
     if (this.baked) c.drawImage(this.baked, 0, 0, W, H);
     const gy = H * 0.8;
     // the horde massing, half in the dark
@@ -72,8 +77,14 @@ class TitleScene extends Scene {
       c.fill(pg(x - sz, y, x, y - sz * 1.4, x + sz, y, x, y + sz));
     }
 
-    // the menu: slanted frames, the chosen one hot
     const mx = 56, my = H - 262;
+    if (card) {
+      text(c, "ONE GUN.", mx, H - 104, 32, { fill: P.white, shadow: P.magenta, so: 3.4, weight: 5.4, lw: 3 });
+      text(c, "REBUILT EVERY RUN.", mx, H - 60, 32, { fill: P.acid, shadow: P.magenta, so: 3.4, weight: 5.4, lw: 3 });
+      body(c, "A HORDE GUN ROGUE-LITE", mx + 4, H - 28, 15, P.ice);
+      return;
+    }
+    // the menu: slanted frames, the chosen one hot
     text(c, "ONE GUN. REBUILT EVERY RUN.", mx + 4, my - 26, 15, { fill: P.white, shadow: P.magenta, so: 2.4, weight: 3.6, lw: 2.2 });
     ITEMS.forEach((s, i) => {
       const hot = i === this.hot, it = this.item(i), x = it.x + (hot ? 10 + Math.sin(t * 4) * 3 : 0), y = it.y;
